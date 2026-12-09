@@ -1,0 +1,13 @@
+# Program ciktisi ve kisisel veriler depoya girmez
+*.exe
+*.ini
+*.tmp
+
+# macOS / Windows cop dosyalari
+._*
+.DS_Store
+Thumbs.db
+
+# Derleme klasorleri
+bin/
+obj/

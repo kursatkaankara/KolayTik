@@ -1,0 +1,8 @@
+# Windows dosyalari her yerde CRLF ile cikar
+*.cs      text eol=crlf
+*.bat     text eol=crlf
+*.txt     text eol=crlf
+*.csproj  text eol=crlf
+*.md      text eol=lf
+*.ico     binary
+*.exe     binary

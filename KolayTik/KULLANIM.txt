@@ -1,0 +1,121 @@
+﻿KOLAY TIK - Kullanım Kılavuzu (sürüm 1.1)
+==========================================
+
+NE İŞE YARAR?
+  Eski bir programda bir işi yapmak için art arda birçok yere tıklamanız
+  gerekiyorsa Kolay Tık bu tıklamaları bir kez kaydeder ve size bir düğme
+  olarak verir. Sonra o işi tek tıkla yaptırırsınız.
+
+KURULUM GEREKMEZ
+  Bu "KolayTik" klasörünü USB belleğe kopyalayın ve KolayTik.exe'ye çift
+  tıklayın. Ayarlar ve kayıtlı hareketler aynı klasördeki KolayTik.ini
+  dosyasında tutulur; bilgisayara hiçbir şey yazılmaz.
+  Gerekenler: Windows 7 / 8 / 10 / 11 ve .NET Framework 4.
+  (Windows 8, 10 ve 11'de hazır gelir. Windows 7'de çoğu zaman Windows
+  Update ile kurulmuştur.)
+
+ANA EKRAN
+  [Üstte: Açık/Kapalı]  Açıkken pencere her zaman diğer pencerelerin üstünde durur.
+  [Ayarlar]             Ayarlar ekranını açar.
+  Görünürlük            Pencerenin saydamlığı (%25 - %100). Düşürdükçe arkadaki
+                        program pencerenin içinden görünür.
+  Mavi düğmeler         Kaydettiğiniz hareketler. Tek tık = çalıştır.
+  [● Hareket Kaydet]    Yeni hareket kaydeder. Düğmenin alt satırı klavye
+                        kaydının durumunu gösterir:
+                          "Klavye kaydı: AÇIK"        -> yazdıklarınız da kaydedilir
+                          "Klavye kaydı: kapalı ..."  -> yalnızca fare kaydedilir
+  En alttaki satır      Ne olduğunu ve ne yapmanız gerektiğini yazar.
+
+HAREKET KAYDETME
+  1. "Hareket Kaydet" düğmesine basın. En alttaki satır kırmızı olur.
+  2. Eski programı işe başlayacağınız duruma getirin. Bu adımda yaptığınız
+     tıklamalar henüz kaydedilmez.
+  3. Başlangıç noktasında FARENİN SAĞ TUŞUNA bir kez basın. Kayıt başlar.
+  4. İşlemi her zamanki gibi SOL TIK ile yapın. Fare hareketleri, tıklamalar,
+     tekerlek kaydırmaları ve aralarındaki bekleme süreleri kaydedilir.
+     Klavye kaydı açıksa bir alana tıklayıp yazdığınız metin ve bastığınız
+     tuşlar (Enter, Tab, ok tuşları, Ctrl+V gibi) da kaydedilir.
+     Yavaş açılan ekranları bekleyin; bu bekleme de kayda girer.
+  5. Bitince tekrar SAĞ TIK yapın. Kayıt biter ve isim sorulur.
+  6. İsmi yazıp Tamam'a (ya da Enter'a) basın. Hareket pencereye düğme olarak
+     eklenir.
+
+  - Başlatma ve bitirme sağ tıkları eski programa gönderilmez (menü açılmaz).
+  - ESC tuşu kaydı iptal eder. Bu yüzden ESC kayda eklenemez.
+  - Kayıt sırasında Kolay Tık penceresi tıklamaları arkadaki programa geçirir.
+    Pencerenin üstüne denk gelen yerlere de rahatça tıklayabilirsiniz.
+  - Klavyeyle yazdıklarınızın kaydedilip kaydedilmeyeceğini Ayarlar'daki
+    "Klavyeyi de kaydet" seçeneği belirler (varsayılan: kapalı). Kayda
+    başlamadan önce Hareket Kaydet düğmesinin alt satırına bakın.
+  - Kayıt sırasında alttaki satır kaç tık ve kaç tuş kaydedildiğini gösterir.
+
+HAREKETİ ÇALIŞTIRMA
+  Düğmesine bir kez tıklayın. Kolay Tık fareyi kaydettiğiniz gibi hareket
+  ettirip tıklar. Bitince imleci düğmenin üstüne geri getirir.
+  Durdurmak için ESC'ye basın ya da fareyi oynatın / tıklayın.
+  Klavye içeren bir hareket çalışırken herhangi bir tuşa basarsanız da
+  durur (yazılar birbirine karışmasın diye). Bitmesini bekleyin.
+
+DÜĞMEYE SAĞ TIK MENÜSÜ
+  Çalıştır, Yeniden adlandır, Yeniden kaydet, Yukarı taşı, Aşağı taşı, Sil.
+
+AYARLAR
+  Pencere genişliği / yüksekliği
+      Pencerenin açılış boyutu. Değiştirdiğiniz anda uygulanır. Pencerenin
+      kenarından sürükleyerek de değiştirebilirsiniz; değerler kendiliğinden
+      güncellenir. Pencerenin son konumu da hatırlanır.
+  Klavyeyi de kaydet (yazılan metin)
+      Açıkken hareket kaydı sırasında yazdıklarınız da kaydedilir; kapalıyken
+      yalnızca fare kaydedilir. Yalnızca bundan sonraki kayıtları etkiler;
+      önceden kaydedilmiş hareketler olduğu gibi kalır.
+      DİKKAT: Yazılanlar KolayTik.ini dosyasında açık metin olarak saklanır.
+      Kayıt sırasında şifre, hasta adı, TC kimlik no gibi kişisel bilgi
+      YAZMAYIN.
+  Oynatma hızı
+      1x = kaydettiğiniz hız (önerilen). Eski program yavaşsa hızı artırmayın.
+  Bitince imleç geri dönsün
+      Hareket bitince fare imleci tıkladığınız düğmeye geri gelir.
+
+ÖNEMLİ İPUÇLARI
+  * Kayıt, ekrandaki konumlarla yapılır. Eski programı her zaman aynı yerde
+    ve aynı boyutta (en iyisi TAM EKRAN) kullanın. Pencere yer değiştirirse
+    tıklamalar yanlış yere gider; o zaman hareketi "Yeniden kaydet" ile
+    yenileyin.
+  * Farklı çözünürlükteki bir bilgisayarda çalıştırırsanız program önce
+    uyarır, siz onaylamadan çalıştırmaz.
+  * Eski program "Yönetici olarak" çalışıyorsa Kolay Tık'ı da sağ tık >
+    "Yönetici olarak çalıştır" ile açın; yoksa Windows tıklamaları engeller.
+  * Her seferinde değişen adımları (ör. hasta seçimi, hastaya özel metin)
+    kayda katmayın. Sabit adımları kaydedin, değişen kısmı kendiniz yapın.
+    Klavye kaydı her seferinde AYNI olan metinler içindir (ör. sabit bir
+    açıklama, kod ya da arama kelimesi).
+  * Klavye kaydı tuşları kaydeder. Hareketi, klavye düzeni (Türkçe Q / F)
+    aynı olan bir bilgisayarda çalıştırın; yoksa farklı harfler yazılabilir.
+  * Yazı yazılacak alana önce tıklayın, sonra yazın. Böylece oynatırken de
+    metin doğru alana gider.
+  * KolayTik.ini dosyasını kopyalayarak tüm hareketleri yedekleyebilir ya da
+    başka bir bilgisayara taşıyabilirsiniz.
+  * Program açıkken ikinci kez açmaya çalışırsanız yeni pencere açılmaz,
+    açık olan öne gelir.
+  * Bazı kurumsal virüs programları, fareyi ya da klavyeyi kaydeden araçlar
+    için uyarı verebilir. Böyle olursa bilgi işlem birimine haber verin.
+    Kolay Tık klavyeyi yalnızca klavye kaydı açıkken, kayıt sürerken ve
+    klavye içeren bir hareket oynatılırken dinler; hiçbir yere göndermez.
+
+SORUN GİDERME
+  "Hiç tıklama kaydedilmedi" / "Hiç tık ya da tuş kaydedilmedi"
+      İki sağ tık arasında sol tık (ya da klavye kaydı açıksa tuş) yapılmamış.
+      Yeniden kaydedin.
+  Yazdığım metin kaydedilmedi
+      Klavye kaydı kapalı. Ayarlar'dan "Klavyeyi de kaydet"i açıp hareketi
+      "Yeniden kaydet" ile yenileyin.
+  Oynatırken yanlış harfler yazılıyor
+      Bu bilgisayarın klavye düzeni kaydın yapıldığı bilgisayardan farklı.
+      Düzeni eşitleyin ya da hareketi bu bilgisayarda yeniden kaydedin.
+  Tıklamalar yanlış yere gidiyor
+      Eski programın penceresi kaymış ya da boyutu değişmiş. Tam ekran yapıp
+      hareketi yeniden kaydedin.
+  Hiçbir şey olmuyor / tıklamalar kaydedilmiyor
+      Eski program yönetici olarak çalışıyor olabilir (yukarıya bakın).
+  Alt satırda "kayıt dosyası yazılamıyor" uyarısı
+      USB yazmaya kapalı olabilir; ayarlar ve hareketler kaydedilmez.

@@ -1,0 +1,25 @@
+﻿KOLAY TIK - Kaynak kod
+======================
+
+Bu klasör programın kaynak kodudur. Programı kullanmak için buna gerek yoktur;
+hazır program ..\KolayTik\KolayTik.exe dosyasıdır.
+
+Windows'ta yeniden derlemek (ek program gerekmez):
+  derle.bat dosyasına çift tıklayın. Windows ile gelen .NET Framework 4
+  derleyicisi kullanılır ve ..\KolayTik\KolayTik.exe yeniden oluşturulur.
+
+.NET SDK ile derlemek (Windows / macOS / Linux):
+  dotnet build -c Release
+
+Dosyalar:
+  Program.cs     Başlangıç, tek kopya kontrolü, DPI ayarı
+  MainForm.cs    Ana ekran ve ayarlar ekranı
+  Recorder.cs    Fare ve isteğe bağlı klavye kaydı (sağ tık başlat/bitir)
+  Player.cs      Oynatma (ESC, fare ya da tuşla durdurma)
+  Input.cs       Fare/klavye olayı gönderme, pencere yardımcıları, kancalar
+  AppData.cs     Ayar ve hareketlerin KolayTik.ini dosyasına yazılması
+  NameDialog.cs  Hareket adı penceresi
+  Native.cs      Windows API bildirimleri
+  KolayTik.ico   Program simgesi
+
+Not: Kod C# 5 ile sınırlıdır; bu sayede Windows'un kendi csc.exe'si de derleyebilir.
