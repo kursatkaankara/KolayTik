@@ -136,14 +136,17 @@ namespace KolayTik
         private Panel settingsView;
         private FlatToggle chkTop;
         private FlatButton btnSettings;
-        private TrackBar trkOpacity;
-        private Label lblOpacity;
+        private TrackBar trkTransparency;
+        private Label lblTransparency;
         private Panel macroPanel;
         private Label lblEmpty;
         private TwoLineButton btnRecord;
         private Label lblStatus;
         private NumericUpDown numW;
         private NumericUpDown numH;
+        private NumericUpDown numTransparency;
+        private Label lblTransparencyHint;
+        private bool syncingTransparency;
         private ComboBox cmbSpeed;
         private CheckBox chkReturn;
         private CheckBox chkKeyboard;
@@ -301,7 +304,7 @@ namespace KolayTik
             top.Controls.Add(chkTop, 0, 0);
             top.Controls.Add(btnSettings, 1, 0);
 
-            // 2. satir: gorunurluk (saydamlik)
+            // 2. satir: seffaflik (yalnizca o anki pencere; acilis degeri Ayarlar'dan)
             TableLayoutPanel op = new TableLayoutPanel();
             op.Dock = DockStyle.Fill;
             op.Margin = Padding.Empty;
@@ -313,41 +316,42 @@ namespace KolayTik
             op.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
 
             Label lblVis = new Label();
-            lblVis.Text = "Görünürlük";
+            lblVis.Text = "Şeffaflık";
             lblVis.AutoSize = true;
             lblVis.Anchor = AnchorStyles.Left;
             lblVis.ForeColor = CMuted;
             lblVis.Margin = new Padding(0, 0, S(2), 0);
 
-            trkOpacity = new TrackBar();
-            trkOpacity.Minimum = AppData.MinOpacity;
-            trkOpacity.Maximum = 100;
-            trkOpacity.Value = 100;
-            trkOpacity.TickStyle = TickStyle.None;
-            trkOpacity.SmallChange = 5;
-            trkOpacity.LargeChange = 10;
-            trkOpacity.AutoSize = false;
-            trkOpacity.Height = S(26);
-            trkOpacity.Anchor = AnchorStyles.Left | AnchorStyles.Right;
-            trkOpacity.Margin = Padding.Empty;
-            trkOpacity.BackColor = CBack;
-            trkOpacity.ValueChanged += TrkOpacity_ValueChanged;
-            // Odakta kalirsa (Windows 7'de) fare tekerlegi listeyi kaydirmak yerine gorunurlugu degistirir.
-            trkOpacity.MouseUp += delegate { ActiveControl = null; };
-            tip.SetToolTip(trkOpacity, "Pencerenin ne kadar görüneceği. Düşük değerde arkadaki ekran görünür.");
+            trkTransparency = new TrackBar();
+            trkTransparency.Minimum = 0;
+            trkTransparency.Maximum = AppData.MaxTransparency;
+            trkTransparency.Value = 0;
+            trkTransparency.TickStyle = TickStyle.None;
+            trkTransparency.SmallChange = 5;
+            trkTransparency.LargeChange = 10;
+            trkTransparency.AutoSize = false;
+            trkTransparency.Height = S(26);
+            trkTransparency.Anchor = AnchorStyles.Left | AnchorStyles.Right;
+            trkTransparency.Margin = Padding.Empty;
+            trkTransparency.BackColor = CBack;
+            trkTransparency.ValueChanged += TrkTransparency_ValueChanged;
+            // Odakta kalirsa (Windows 7'de) fare tekerlegi listeyi kaydirmak yerine seffafligi degistirir.
+            trkTransparency.MouseUp += delegate { ActiveControl = null; };
+            tip.SetToolTip(trkTransparency, "Pencerenin ne kadar şeffaf olacağı. Yüksek değerde arkadaki ekran görünür.\n" +
+                "Program her açılışta Ayarlar'daki varsayılan şeffaflıkla başlar.");
 
-            lblOpacity = new Label();
-            lblOpacity.AutoSize = true;
-            lblOpacity.MinimumSize = new Size(S(36), 0);
-            lblOpacity.TextAlign = ContentAlignment.MiddleRight;
-            lblOpacity.Anchor = AnchorStyles.Right;
-            lblOpacity.ForeColor = CMuted;
-            lblOpacity.Margin = new Padding(S(2), 0, 0, 0);
-            lblOpacity.Text = "%100";
+            lblTransparency = new Label();
+            lblTransparency.AutoSize = true;
+            lblTransparency.MinimumSize = new Size(S(36), 0);
+            lblTransparency.TextAlign = ContentAlignment.MiddleRight;
+            lblTransparency.Anchor = AnchorStyles.Right;
+            lblTransparency.ForeColor = CMuted;
+            lblTransparency.Margin = new Padding(S(2), 0, 0, 0);
+            lblTransparency.Text = "%0";
 
             op.Controls.Add(lblVis, 0, 0);
-            op.Controls.Add(trkOpacity, 1, 0);
-            op.Controls.Add(lblOpacity, 2, 0);
+            op.Controls.Add(trkTransparency, 1, 0);
+            op.Controls.Add(lblTransparency, 2, 0);
 
             // 3. satir: kayitli hareket dugmeleri
             macroPanel = new Panel();
@@ -430,6 +434,31 @@ namespace KolayTik
             tip.SetToolTip(numW, "Pencere bu boyutta açılır. Değişiklik anında uygulanır.\nPencerenin kenarını sürükleyerek de değiştirebilirsiniz.");
             tip.SetToolTip(numH, "Pencere bu boyutta açılır. Değişiklik anında uygulanır.\nPencerenin kenarını sürükleyerek de değiştirebilirsiniz.");
 
+            numTransparency = new NumericUpDown();
+            numTransparency.Minimum = 0;
+            numTransparency.Maximum = AppData.MaxTransparency;
+            numTransparency.Increment = 5;
+            numTransparency.Dock = DockStyle.Fill;
+            numTransparency.TextAlign = HorizontalAlignment.Right;
+            numTransparency.ValueChanged += NumTransparency_Changed;
+            numTransparency.TextChanged += NumTransparency_Changed; // yazarken de hemen uygula
+            AddSettingRow(t, ref row, "Varsayılan şeffaflık", numTransparency);
+            tip.SetToolTip(numTransparency, "Program her açıldığında bu şeffaflıkla (yüzde) başlar.\n" +
+                "0 = hiç şeffaf değil, " + AppData.MaxTransparency + " = en şeffaf. Değişiklik anında uygulanır.\n" +
+                "Ana ekrandaki kaydırıcı yalnızca o anki şeffaflığı değiştirir.");
+
+            lblTransparencyHint = new Label();
+            lblTransparencyHint.AutoSize = true;
+            lblTransparencyHint.Anchor = AnchorStyles.Left | AnchorStyles.Right;
+            lblTransparencyHint.ForeColor = CMuted;
+            lblTransparencyHint.Font = new Font(Font.FontFamily, 8.25f);
+            lblTransparencyHint.Margin = new Padding(0, 0, 0, S(4));
+            lblTransparencyHint.Text = "%0 – %" + AppData.MaxTransparency + ". Program her açılışta bu değerle başlar; " +
+                                       "ana ekrandaki kaydırıcı yalnızca o anı değiştirir.";
+            t.Controls.Add(lblTransparencyHint, 0, row);
+            t.SetColumnSpan(lblTransparencyHint, 2);
+            row++;
+
             cmbSpeed = new ComboBox();
             cmbSpeed.DropDownStyle = ComboBoxStyle.DropDownList;
             cmbSpeed.Items.AddRange(SpeedNames);
@@ -495,6 +524,7 @@ namespace KolayTik
             {
                 int w = settingsView.ClientSize.Width - settingsView.Padding.Horizontal - S(4);
                 help.MaximumSize = new Size(Math.Max(S(80), w), 0);
+                lblTransparencyHint.MaximumSize = new Size(Math.Max(S(80), w), 0);
                 lblKeyboardWarn.MaximumSize = new Size(Math.Max(S(80), w - S(18)), 0);
             };
             settingsView.ClientSizeChanged += fit;
@@ -514,10 +544,11 @@ namespace KolayTik
                    "• ESC: kaydı iptal eder, oynatmayı durdurur (ESC kaydedilmez).\n" +
                    "• Kayıt düğmesinin alt satırı klavye kaydının açık olup olmadığını gösterir.\n" +
                    "• Oynatırken fareyi oynatmak da durdurur.\n" +
+                   "• Şeffaflık: ana ekrandaki kaydırıcı o anı, buradaki “Varsayılan şeffaflık” açılış değerini değiştirir.\n" +
                    "• Kayıt ve oynatma sırasında bu pencere tıklamaları arkadaki programa geçirir.\n" +
                    "• Eski programı her zaman aynı yerde ve boyutta (tercihen tam ekran) kullanın.\n\n" +
                    "Ayarlar ve hareketler programın yanındaki " + Path.GetFileName(data.FilePath) +
-                   " dosyasında saklanır.\n\nKolay Tık 1.1";
+                   " dosyasında saklanır.\n\nKolay Tık 1.2";
         }
 
         private NumericUpDown MakeNumber(int min)
@@ -621,7 +652,17 @@ namespace KolayTik
             TopMost = data.TopMost;
             UpdateTopButton();
 
-            trkOpacity.Value = AppData.Clamp(data.Opacity, trkOpacity.Minimum, trkOpacity.Maximum);
+            int tr = AppData.Clamp(data.DefaultTransparency, 0, AppData.MaxTransparency);
+            syncingTransparency = true;
+            try
+            {
+                numTransparency.Value = tr;
+            }
+            finally
+            {
+                syncingTransparency = false;
+            }
+            trkTransparency.Value = tr;
             ApplyOpacity();
 
             syncingSize = true;
@@ -680,19 +721,32 @@ namespace KolayTik
             chkTop.FlatAppearance.MouseDownBackColor = on ? CGreenHover : CGrayHover;
         }
 
-        private void TrkOpacity_ValueChanged(object sender, EventArgs e)
+        /// <summary>Ana ekrandaki kaydirici: yalnizca o anki seffaflik, varsayilan degismez.</summary>
+        private void TrkTransparency_ValueChanged(object sender, EventArgs e)
         {
-            data.Opacity = trkOpacity.Value;
             ApplyOpacity();
+        }
+
+        /// <summary>Ayarlardaki sayi: varsayilan (acilis) seffafligi. Pencereye de hemen uygulanir.</summary>
+        private void NumTransparency_Changed(object sender, EventArgs e)
+        {
+            if (syncingTransparency) return;
+            int v;
+            if (!int.TryParse(numTransparency.Text.Trim(), out v)) return;
+            if (v < 0 || v > AppData.MaxTransparency) return; // gecersizse kutudan cikinca duzeltilir
+            trkTransparency.Value = v;
+            if (data.DefaultTransparency == v) return;
+            data.DefaultTransparency = v;
             MarkDirty();
         }
 
         private void ApplyOpacity()
         {
-            double o = trkOpacity.Value / 100.0;
+            int tr = trkTransparency.Value;
+            double o = (100 - tr) / 100.0;
             if (clickThrough && o > 0.99) o = 0.99;
             if (Math.Abs(Opacity - o) > 0.001) Opacity = o;
-            lblOpacity.Text = "%" + trkOpacity.Value;
+            lblTransparency.Text = "%" + tr;
         }
 
         private void CmbSpeed_SelectedIndexChanged(object sender, EventArgs e)

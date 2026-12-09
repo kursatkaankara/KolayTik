@@ -107,14 +107,16 @@ namespace KolayTik
         public const int MinWidth = 200;
         public const int MinHeight = 220;
         public const int MaxSize = 2400;
-        public const int MinOpacity = 25;
+        /// <summary>En fazla seffaflik (%). Pencere her zaman en az %25 gorunur kalir.</summary>
+        public const int MaxTransparency = 75;
         public static readonly double[] Speeds = { 0.5, 1.0, 1.5, 2.0, 3.0 };
 
         public int Width = 270;
         public int Height = 400;
         public int X = int.MinValue;
         public int Y = int.MinValue;
-        public int Opacity = 90;
+        /// <summary>Program acilirken kullanilan seffaflik (%0 = hic seffaf degil).</summary>
+        public int DefaultTransparency = 10;
         public bool TopMost = true;
         public double Speed = 1.0;
         public bool ReturnCursor = true;
@@ -123,6 +125,7 @@ namespace KolayTik
         public List<Macro> Macros = new List<Macro>();
 
         public readonly string FilePath;
+        private bool hasTransparencyKey;
 
         public AppData(string filePath)
         {
@@ -211,8 +214,16 @@ namespace KolayTik
                 case "y":
                     if (TryInt(val, out i)) Y = i;
                     break;
+                case "varsayilanseffaflik":
+                    if (TryInt(val, out i))
+                    {
+                        DefaultTransparency = i;
+                        hasTransparencyKey = true;
+                    }
+                    break;
                 case "gorunurluk":
-                    if (TryInt(val, out i)) Opacity = i;
+                    // 1.1 ve oncesi gorunurlugu (opaklik) yazardi: seffaflik = 100 - gorunurluk.
+                    if (TryInt(val, out i) && !hasTransparencyKey) DefaultTransparency = 100 - i;
                     break;
                 case "hepustte":
                     TopMost = val != "0";
@@ -233,7 +244,7 @@ namespace KolayTik
         {
             Width = Clamp(Width, MinWidth, MaxSize);
             Height = Clamp(Height, MinHeight, MaxSize);
-            Opacity = Clamp(Opacity, MinOpacity, 100);
+            DefaultTransparency = Clamp(DefaultTransparency, 0, MaxTransparency);
             if (Array.IndexOf(Speeds, Speed) < 0) Speed = 1.0;
         }
 
@@ -253,7 +264,7 @@ namespace KolayTik
                 sb.AppendLine("X=" + X.ToString(ci));
                 sb.AppendLine("Y=" + Y.ToString(ci));
             }
-            sb.AppendLine("Gorunurluk=" + Opacity.ToString(ci));
+            sb.AppendLine("VarsayilanSeffaflik=" + DefaultTransparency.ToString(ci));
             sb.AppendLine("HepUstte=" + (TopMost ? "1" : "0"));
             sb.AppendLine("Hiz=" + Speed.ToString(ci));
             sb.AppendLine("ImleciGeriGetir=" + (ReturnCursor ? "1" : "0"));

@@ -1,4 +1,4 @@
-﻿KOLAY TIK - Kullanım Kılavuzu (sürüm 1.1)
+﻿KOLAY TIK - Kullanım Kılavuzu (sürüm 1.2)
 ==========================================
 
 NE İŞE YARAR?
@@ -17,8 +17,10 @@ KURULUM GEREKMEZ
 ANA EKRAN
   [Üstte: Açık/Kapalı]  Açıkken pencere her zaman diğer pencerelerin üstünde durur.
   [Ayarlar]             Ayarlar ekranını açar.
-  Görünürlük            Pencerenin saydamlığı (%25 - %100). Düşürdükçe arkadaki
-                        program pencerenin içinden görünür.
+  Şeffaflık             Pencerenin o anki şeffaflığı (%0 - %75). Artırdıkça
+                        arkadaki program pencerenin içinden görünür.
+                        Buradaki değişiklik yalnızca o an içindir; program her
+                        açılışta Ayarlar'daki "Varsayılan şeffaflık" ile başlar.
   Mavi düğmeler         Kaydettiğiniz hareketler. Tek tık = çalıştır.
   [● Hareket Kaydet]    Yeni hareket kaydeder. Düğmenin alt satırı klavye
                         kaydının durumunu gösterir:
@@ -71,6 +73,10 @@ AYARLAR
       DİKKAT: Yazılanlar KolayTik.ini dosyasında açık metin olarak saklanır.
       Kayıt sırasında şifre, hasta adı, TC kimlik no gibi kişisel bilgi
       YAZMAYIN.
+  Varsayılan şeffaflık
+      Programın her açılışta başlayacağı şeffaflık. Kutuya sayı yazın
+      (0 = hiç şeffaf değil, 75 = en şeffaf) ya da oklarla 5'er 5'er
+      değiştirin. Yazdığınız anda pencereye de uygulanır.
   Oynatma hızı
       1x = kaydettiğiniz hız (önerilen). Eski program yavaşsa hızı artırmayın.
   Bitince imleç geri dönsün

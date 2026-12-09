@@ -45,8 +45,9 @@ Gerekenler: Windows 7, 8, 10 veya 11 ve .NET Framework 4
 Ayarlar'dan **Klavyeyi de kaydet** açılırsa kayıt sırasında yazılan metin de
 kaydedilir. Kayıt düğmesinin alt satırı bunun açık mı kapalı mı olduğunu gösterir.
 
-Ana ekrandan pencereyi her zaman üstte tutabilir ve saydamlığını
-ayarlayabilirsiniz. Ayrıntılı kılavuz: [KolayTik/KULLANIM.txt](KolayTik/KULLANIM.txt)
+Ana ekrandan pencereyi her zaman üstte tutabilir ve şeffaflığını
+ayarlayabilirsiniz. Programın her açılışta başlayacağı şeffaflığı Ayarlar'daki
+**Varsayılan şeffaflık** kutusuna sayı yazarak belirlersiniz. Ayrıntılı kılavuz: [KolayTik/KULLANIM.txt](KolayTik/KULLANIM.txt)
 
 ## Gizlilik
 
