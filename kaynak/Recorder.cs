@@ -20,6 +20,7 @@ namespace KolayTik
     /// <summary>
     /// Fare (ve istenirse klavye) hareketlerini kaydeder.
     /// Sag tik = basla, sol tiklar / tuslar kaydedilir, tekrar sag tik = bitir.
+    /// Kayit sirasinda Shift + sag tik bitirmez: normal sag tik olarak hedefe gider ve kaydedilir.
     /// Baslat/bitir sag tiklari hedef programa iletilmez (baglam menusu acilmasin diye).
     /// Klavye kancasi yalnizca klavye kaydi acikken ve yalnizca kayit sirasinda kurulur.
     /// </summary>
@@ -38,6 +39,7 @@ namespace KolayTik
         private Stopwatch clock = new Stopwatch();
         private long lastMove;
         private bool leftDown;
+        private bool rightDown; // Shift + sag tik ile kaydedilen sag tus basili
         private bool swallowRightUp;
         private bool swallowEscUp;
         private bool recordKeyboard;
@@ -93,6 +95,7 @@ namespace KolayTik
 
             events = new List<MacroEvent>();
             leftDown = false;
+            rightDown = false;
             keysDown = new bool[256];
             swallowEscUp = false;
             clicks = 0;
@@ -239,8 +242,25 @@ namespace KolayTik
                     return false;
 
                 case Native.WM_RBUTTONDOWN:
+                    if (Input.ShiftPressed())
+                    {
+                        // Shift + sag tik: kaydi bitirmez; normal sag tik olarak hedefe gider ve kaydedilir.
+                        events.Add(new MacroEvent(EvType.RDown, t, h.pt.X, h.pt.Y, 0));
+                        rightDown = true;
+                        clicks++;
+                        PostCounts();
+                        return false;
+                    }
                     Finish(t, h.pt);
                     return true;
+
+                case Native.WM_RBUTTONUP:
+                    if (rightDown)
+                    {
+                        events.Add(new MacroEvent(EvType.RUp, t, h.pt.X, h.pt.Y, 0));
+                        rightDown = false;
+                    }
+                    return false;
             }
             return false;
         }
@@ -252,6 +272,11 @@ namespace KolayTik
             {
                 events.Add(new MacroEvent(EvType.Up, t, pt.X, pt.Y, 0));
                 leftDown = false;
+            }
+            if (rightDown)
+            {
+                events.Add(new MacroEvent(EvType.RUp, t, pt.X, pt.Y, 0));
+                rightDown = false;
             }
             for (int vk = 0; vk < 256; vk++)
             {

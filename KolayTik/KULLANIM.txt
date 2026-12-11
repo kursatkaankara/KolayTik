@@ -1,4 +1,4 @@
-﻿KOLAY TIK - Kullanım Kılavuzu (sürüm 1.2)
+﻿KOLAY TIK - Kullanım Kılavuzu (sürüm 1.3)
 ==========================================
 
 NE İŞE YARAR?
@@ -43,6 +43,11 @@ HAREKET KAYDETME
      eklenir.
 
   - Başlatma ve bitirme sağ tıkları eski programa gönderilmez (menü açılmaz).
+  - Kayıt sırasında eski programda NORMAL SAĞ TIK yapmanız gerekirse (ör. bir
+    menü açıp içinden seçim yapmak için) SHIFT tuşunu basılı tutup sağ tık
+    yapın. Bu sağ tık kaydı bitirmez; eski programa normal sağ tık olarak
+    gider ve kayda eklenir. Hareket oynatılırken aynı yerde sağ tık yapılır,
+    sonraki adımlar (menüden seçim vb.) da kaydettiğiniz gibi tekrarlanır.
   - ESC tuşu kaydı iptal eder. Bu yüzden ESC kayda eklenemez.
   - Kayıt sırasında Kolay Tık penceresi tıklamaları arkadaki programa geçirir.
     Pencerenin üstüne denk gelen yerlere de rahatça tıklayabilirsiniz.

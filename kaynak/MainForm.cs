@@ -373,7 +373,7 @@ namespace KolayTik
             btnRecord.SubFont = new Font(Font.FontFamily, 8.25f);
             btnRecord.Click += BtnRecord_Click;
             SetRecordButton(UiMode.Idle);
-            tip.SetToolTip(btnRecord, "Basın, sonra başlangıç noktasında SAĞ TIK yapın.\nİşlemi yapın, bitirmek için tekrar SAĞ TIK yapın.\nAlt satır klavye kaydının açık olup olmadığını gösterir (Ayarlar'dan değiştirilir).");
+            tip.SetToolTip(btnRecord, "Basın, sonra başlangıç noktasında SAĞ TIK yapın.\nİşlemi yapın, bitirmek için tekrar SAĞ TIK yapın.\nKayıt sırasında normal sağ tık gerekirse Shift + SAĞ TIK yapın (bu da kaydedilir).\nAlt satır klavye kaydının açık olup olmadığını gösterir (Ayarlar'dan değiştirilir).");
 
             // 5. satir: durum
             lblStatus = new Label();
@@ -541,6 +541,7 @@ namespace KolayTik
                    "4) Bitirmek için yine SAĞ TIK yapın, isim verin.\n" +
                    "5) Oluşan düğmeye tek tık = işlem tekrarlanır.\n\n" +
                    "• Düğmeye sağ tık: yeniden adlandır, yeniden kaydet, sırala, sil.\n" +
+                   "• Kayıt sırasında Shift + SAĞ TIK: kaydı bitirmez, normal sağ tık olarak yapılır ve kaydedilir (ör. menü açmak için).\n" +
                    "• ESC: kaydı iptal eder, oynatmayı durdurur (ESC kaydedilmez).\n" +
                    "• Kayıt düğmesinin alt satırı klavye kaydının açık olup olmadığını gösterir.\n" +
                    "• Oynatırken fareyi oynatmak da durdurur.\n" +
@@ -548,7 +549,7 @@ namespace KolayTik
                    "• Kayıt ve oynatma sırasında bu pencere tıklamaları arkadaki programa geçirir.\n" +
                    "• Eski programı her zaman aynı yerde ve boyutta (tercihen tam ekran) kullanın.\n\n" +
                    "Ayarlar ve hareketler programın yanındaki " + Path.GetFileName(data.FilePath) +
-                   " dosyasında saklanır.\n\nKolay Tık 1.2";
+                   " dosyasında saklanır.\n\nKolay Tık 1.3";
         }
 
         private NumericUpDown MakeNumber(int min)

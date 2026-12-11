@@ -111,6 +111,7 @@ namespace KolayTik
         {
             bool completed = false;
             bool leftDown = false;
+            bool rightDown = false;
             bool[] keyDown = new bool[256];
             int[] keyScan = new int[256];
             bool[] keyExt = new bool[256];
@@ -141,6 +142,14 @@ namespace KolayTik
                         case EvType.Wheel:
                             Input.Mouse(e.X, e.Y, Native.MOUSEEVENTF_MOVE | Native.MOUSEEVENTF_WHEEL, unchecked((uint)e.Data));
                             break;
+                        case EvType.RDown:
+                            Input.Mouse(e.X, e.Y, Native.MOUSEEVENTF_MOVE | Native.MOUSEEVENTF_RIGHTDOWN, 0);
+                            rightDown = true;
+                            break;
+                        case EvType.RUp:
+                            Input.Mouse(e.X, e.Y, Native.MOUSEEVENTF_MOVE | Native.MOUSEEVENTF_RIGHTUP, 0);
+                            rightDown = false;
+                            break;
                         case EvType.KeyDown:
                         case EvType.KeyUp:
                             bool up = e.Type == EvType.KeyUp;
@@ -169,6 +178,7 @@ namespace KolayTik
                         if (keyDown[vk]) Input.Key(vk, keyScan[vk], keyExt[vk], true);
                     }
                     if (leftDown) Input.Mouse(0, 0, Native.MOUSEEVENTF_LEFTUP, 0);
+                    if (rightDown) Input.Mouse(0, 0, Native.MOUSEEVENTF_RIGHTUP, 0);
                     if (completed && returnCursor)
                     {
                         Thread.Sleep(40);

@@ -16,7 +16,11 @@ namespace KolayTik
         /// <summary>Tus basildi. X = sanal tus kodu, Y = tarama kodu, Data = 1 ise genisletilmis tus.</summary>
         KeyDown,
         /// <summary>Tus birakildi (alanlar KeyDown ile ayni).</summary>
-        KeyUp
+        KeyUp,
+        /// <summary>Sag tus basildi (kayitta Shift + sag tik ile yapilan normal sag tik).</summary>
+        RDown,
+        /// <summary>Sag tus birakildi.</summary>
+        RUp
     }
 
     /// <summary>Kayittaki tek bir fare olayi. Time: kayit basindan itibaren milisaniye.</summary>
@@ -53,7 +57,7 @@ namespace KolayTik
                 int n = 0;
                 foreach (MacroEvent e in Events)
                 {
-                    if (e.Type == EvType.Down) n++;
+                    if (e.Type == EvType.Down || e.Type == EvType.RDown) n++;
                 }
                 return n;
             }
@@ -342,6 +346,8 @@ namespace KolayTik
                 case EvType.Wheel: return "W";
                 case EvType.KeyDown: return "KD";
                 case EvType.KeyUp: return "KU";
+                case EvType.RDown: return "RD";
+                case EvType.RUp: return "RU";
                 default: return "M";
             }
         }
@@ -362,6 +368,8 @@ namespace KolayTik
                     case "W": type = EvType.Wheel; break;
                     case "KD": type = EvType.KeyDown; break;
                     case "KU": type = EvType.KeyUp; break;
+                    case "RD": type = EvType.RDown; break;
+                    case "RU": type = EvType.RUp; break;
                     default: continue;
                 }
                 int t, x, y, data = 0;

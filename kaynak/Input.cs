@@ -140,6 +140,12 @@ namespace KolayTik
         {
             return (Native.GetAsyncKeyState(Native.VK_ESCAPE) & 0x8000) != 0;
         }
+
+        /// <summary>Shift tusu (sol ya da sag) su an basili mi?</summary>
+        public static bool ShiftPressed()
+        {
+            return (Native.GetAsyncKeyState(Native.VK_SHIFT) & 0x8000) != 0;
+        }
     }
 
     /// <summary>Sistem genelinde dusuk seviyeli fare kancasi. Kuran is parcaciginin mesaj dongusu olmalidir.</summary>

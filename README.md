@@ -42,6 +42,10 @@ Gerekenler: Windows 7, 8, 10 veya 11 ve .NET Framework 4
 5. Hareket pencereye düğme olarak eklenir. Tek tıkla çalıştırın.
    Durdurmak için **ESC**.
 
+Kayıt sırasında eski programda normal sağ tık gerekirse (ör. menü açmak için)
+**Shift + sağ tık** yapın. Bu sağ tık kaydı bitirmez, kayda eklenir ve
+oynatırken aynen tekrarlanır.
+
 Ayarlar'dan **Klavyeyi de kaydet** açılırsa kayıt sırasında yazılan metin de
 kaydedilir. Kayıt düğmesinin alt satırı bunun açık mı kapalı mı olduğunu gösterir.
 
