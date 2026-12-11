@@ -57,7 +57,7 @@ ayarlayabilirsiniz. Programın her açılışta başlayacağı şeffaflığı Ay
 
 - Program internete bağlanmaz, hiçbir yere veri göndermez.
 - Klavye kaydıyla yazılanlar `KolayTik.ini` dosyasında açık metin olarak
-  saklanır. Kayıt sırasında şifre, hasta adı, TC kimlik no gibi kişisel bilgi
+  saklanır. Kayıt sırasında şifre, ad, TC kimlik no gibi kişisel bilgi
   yazmayın.
 - Klavye yalnızca klavye kaydı açıkken kayıt modunda ve klavye içeren bir
   hareket oynatılırken dinlenir.
