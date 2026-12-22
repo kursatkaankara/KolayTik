@@ -98,3 +98,17 @@ certutil -hashfile KolayTik.exe SHA256
 `kaynak` klasöründeki `derle.bat` dosyasına çift tıklayın. Windows'un içindeki
 C# derleyicisini kullanır ve `KolayTik\KolayTik.exe` dosyasını üretir.
 Başka bir şey kurmanız gerekmez.
+
+## Yeni sürüm yayınlama (otomatik)
+
+Sürümler GitHub Actions ile kendiliğinden derlenip yayınlanır
+(`.github/workflows/derle-yayinla.yml`):
+
+- `main` dalına her gönderimde program derlenir. `kaynak/AssemblyInfo.cs`
+  içindeki sürüm numarası henüz yayınlanmamışsa (ör. `1.5.0.0` → `v1.5`)
+  `KolayTik.exe`, `KolayTik.zip` ve `SHA256.txt` ile yeni sürüm yayınlanır.
+- Sürüm açıklaması [DEGISIKLIKLER.md](DEGISIKLIKLER.md) dosyasındaki ilgili
+  bölümden (`## 1.5` gibi) alınır.
+- Sürüm numarası değişmediyse yayın yapılmaz; yayındaki dosyalar değişmez.
+- Her pull request'te de program derlenir; hazır dosyalar o çalışmanın
+  **Artifacts** kısmından indirilip denenebilir.

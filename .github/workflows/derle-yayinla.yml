@@ -1,0 +1,83 @@
+# Kolay Tik - otomatik derleme ve yayin
+#
+# - Her pull request'te program derlenir; hazir dosyalar calismanin "Artifacts" kisminda indirilebilir.
+# - main dalina her gonderimde program derlenir. kaynak/AssemblyInfo.cs icindeki surum numarasi
+#   henuz yayinlanmamissa (ör. 1.5.0.0 -> v1.5) KolayTik.exe, KolayTik.zip ve SHA256.txt ile
+#   GitHub'da yeni surum kendiliginden yayinlanir. Surum notlari DEGISIKLIKLER.md'den alinir.
+#   Surum numarasi degismediyse yayin yapilmaz (yayindaki dosyalar degistirilmez).
+# - Actions sekmesinden "Run workflow" ile elle de calistirilabilir.
+
+name: Derle ve yayınla
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: derle-yayinla-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  derle:
+    name: Derle ve paketle
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.paket.outputs.version }}
+      tag: ${{ steps.paket.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Derle ve paketle
+        id: paket
+        run: bash .github/scripts/yayin-hazirla.sh yayin
+
+      - name: Dosyaları sakla
+        uses: actions/upload-artifact@v4
+        with:
+          name: KolayTik-${{ steps.paket.outputs.version }}
+          path: |
+            yayin/KolayTik.exe
+            yayin/KolayTik.zip
+            yayin/SHA256.txt
+            yayin/surum-notlari.md
+          if-no-files-found: error
+
+  yayinla:
+    name: Sürümü yayınla
+    needs: derle
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: KolayTik-${{ needs.derle.outputs.version }}
+          path: yayin
+
+      - name: Yeni sürümse yayınla
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.derle.outputs.tag }}
+          VERSION: ${{ needs.derle.outputs.version }}
+        run: |
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "::notice::$TAG zaten yayında, yeni sürüm yapılmadı. Yeni sürüm için kaynak/AssemblyInfo.cs içindeki sürüm numarasını artırın."
+            exit 0
+          fi
+          gh release create "$TAG" \
+            yayin/KolayTik.exe yayin/KolayTik.zip yayin/SHA256.txt \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "Kolay Tık $VERSION" \
+            --notes-file yayin/surum-notlari.md
+          echo "::notice::Kolay Tık $VERSION yayınlandı: https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG"
