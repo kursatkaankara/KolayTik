@@ -1,4 +1,4 @@
-﻿KOLAY TIK - Kullanım Kılavuzu (sürüm 1.3)
+﻿KOLAY TIK - Kullanım Kılavuzu (sürüm 1.4)
 ==========================================
 
 NE İŞE YARAR?
@@ -22,6 +22,8 @@ ANA EKRAN
                         Buradaki değişiklik yalnızca o an içindir; program her
                         açılışta Ayarlar'daki "Varsayılan şeffaflık" ile başlar.
   Mavi düğmeler         Kaydettiğiniz hareketler. Tek tık = çalıştır.
+                        Harekete kısayol atanmışsa düğmenin sağında yazar
+                        (ör. Ctrl+Shift+1); o tuşlara basmak da çalıştırır.
   [● Hareket Kaydet]    Yeni hareket kaydeder. Düğmenin alt satırı klavye
                         kaydının durumunu gösterir:
                           "Klavye kaydı: AÇIK"        -> yazdıklarınız da kaydedilir
@@ -57,14 +59,50 @@ HAREKET KAYDETME
   - Kayıt sırasında alttaki satır kaç tık ve kaç tuş kaydedildiğini gösterir.
 
 HAREKETİ ÇALIŞTIRMA
-  Düğmesine bir kez tıklayın. Kolay Tık fareyi kaydettiğiniz gibi hareket
-  ettirip tıklar. Bitince imleci düğmenin üstüne geri getirir.
-  Durdurmak için ESC'ye basın ya da fareyi oynatın / tıklayın.
-  Klavye içeren bir hareket çalışırken herhangi bir tuşa basarsanız da
-  durur (yazılar birbirine karışmasın diye). Bitmesini bekleyin.
+  Düğmesine bir kez tıklayın ya da atadığınız kısayol tuşlarına basın.
+  Kolay Tık fareyi kaydettiğiniz gibi hareket ettirip tıklar. Bitince imleci
+  hareket başlarken bulunduğu yere geri getirir.
+
+  Durdurmak için:
+  - ESC'ye basın. ESC her zaman durdurur.
+  - Fareyi oynatın, tıklayın ya da tekerleği çevirin. (Ayarlar'daki "Fare
+    oynatılınca dursun" açıksa; ne kadar oynatınca duracağını "Mesafe
+    (piksel)" belirler.)
+  - Klavyede herhangi bir tuşa basın. (Ayarlar'daki "Klavyede bir tuşa
+    basınca dursun" açıksa. Basılan tuş eski programa gitmez; böylece
+    yazılar hareketle karışmaz.)
+  Bu durdurma yolları hareket düğmeyle de kısayolla da başlatılsa aynı
+  şekilde çalışır. Durdurmak istemiyorsanız bitmesini bekleyin.
+
+KLAVYE KISAYOLLARI
+  Her harekete onu başlatacak bir tuş birleşimi atayabilirsiniz. Kısayola
+  basınca hareket, hangi program öndeyse orada çalışır; Kolay Tık
+  penceresine gitmeniz gerekmez (pencere simge durumunda olsa bile).
+  1. Hareket düğmesine sağ tıklayıp "Kısayol ata..." seçin.
+  2. Açılan pencerede istediğiniz tuşlara birlikte basın
+     (ör. Ctrl + Shift + 1 ya da F8).
+  3. Tamam'a (ya da Enter'a) basın. Kısayol düğmenin sağında görünür.
+
+  - Kısayolu kaldırmak için aynı pencerede "Kısayolu kaldır"a basın.
+  - Harf, rakam gibi tuşlar Ctrl ya da Alt ile birlikte olmalıdır. Tek
+    başına yalnızca F tuşları (F12 hariç) kullanılabilir. ESC kullanılamaz.
+  - Önerilen: Ctrl + Shift + harf / rakam ya da F tuşları. Ctrl + C,
+    Ctrl + V gibi programların zaten kullandığı birleşimleri seçmeyin;
+    Kolay Tık açıkken o programlarda çalışmazlar. Türkçe klavyede
+    Ctrl + Alt, AltGr ile aynıdır; @ € gibi işaretleri yazmayı
+    engelleyebilir. Pencere böyle durumlarda sizi uyarır.
+  - Aynı kısayol iki harekette olamaz. Başka bir program o birleşimi
+    kullanıyorsa Kolay Tık uyarır; başka bir kısayol seçin.
+  - Hareket, kısayol tuşlarını bıraktığınız anda başlar (tuşlar basılıyken
+    başlasaydı tıklar Ctrl + tık gibi yanlış gidebilirdi).
+  - Kısayollar kayıt ve oynatma sırasında çalışmaz; o tuşlar eski programa
+    normal şekilde gider.
+  - Tüm kısayolları Ayarlar'daki "Kısayolla çalıştır" ile kapatıp
+    açabilirsiniz. Kapatınca atadığınız kısayollar silinmez.
 
 DÜĞMEYE SAĞ TIK MENÜSÜ
-  Çalıştır, Yeniden adlandır, Yeniden kaydet, Yukarı taşı, Aşağı taşı, Sil.
+  Çalıştır, Yeniden adlandır, Kısayol ata, Yeniden kaydet, Yukarı taşı,
+  Aşağı taşı, Sil.
 
 AYARLAR
   Pencere genişliği / yüksekliği
@@ -85,7 +123,27 @@ AYARLAR
   Oynatma hızı
       1x = kaydettiğiniz hız (önerilen). Eski program yavaşsa hızı artırmayın.
   Bitince imleç geri dönsün
-      Hareket bitince fare imleci tıkladığınız düğmeye geri gelir.
+      Hareket bitince fare imleci, hareket başlarken bulunduğu yere (düğmeye
+      tıkladıysanız düğmenin üstüne) geri gelir.
+
+  OYNATMAYI DURDURMA  (ESC her zaman durdurur)
+  Fare oynatılınca dursun  (varsayılan: açık)
+      Hareket çalışırken fareyi oynatırsanız, tıklarsanız ya da tekerleği
+      çevirirseniz hareket durur. Kapalıyken fare hareketi durdurmaz.
+  Mesafe (piksel)
+      Hareketin durması için fareyi toplam ne kadar oynatmanız gerektiği.
+      Varsayılan 24'tür (eski sürümlerdeki gibi). Fazla hassas geliyorsa
+      büyütün (ör. 100 - 200). 5 ile 5000 arası bir sayı yazın. Tıklamak ve
+      tekerleği çevirmek mesafeden bağımsız olarak hemen durdurur.
+  Klavyede bir tuşa basınca dursun  (varsayılan: açık)
+      Hareket çalışırken herhangi bir tuşa basarsanız hareket durur; basılan
+      tuş eski programa gitmez. Kapalıyken yalnızca ESC durdurur ve
+      bastığınız tuşlar hareketle karışabilir.
+
+  KLAVYE KISAYOLLARI
+  Kısayolla çalıştır  (varsayılan: açık)
+      Kısayol atanmış hareketlerin klavyeden başlatılmasını açar / kapatır.
+      Kapalıyken kısayollar düğmelerde görünmez ve çalışmaz.
 
 ÖNEMLİ İPUÇLARI
   * Kayıt, ekrandaki konumlarla yapılır. Eski programı her zaman aynı yerde
@@ -110,8 +168,10 @@ AYARLAR
     açık olan öne gelir.
   * Bazı kurumsal virüs programları, fareyi ya da klavyeyi kaydeden araçlar
     için uyarı verebilir. Böyle olursa bilgi işlem birimine haber verin.
-    Kolay Tık klavyeyi yalnızca klavye kaydı açıkken, kayıt sürerken ve
-    klavye içeren bir hareket oynatılırken dinler; hiçbir yere göndermez.
+    Kolay Tık klavyeyi yalnızca klavye kaydı açıkken kayıt sürerken ve bir
+    hareket oynatılırken (tuşla durdurma için) dinler; hiçbir yere
+    göndermez. Kısayollar Windows'un kendi kısayol özelliğiyle çalışır;
+    bunun için klavye dinlenmez.
 
 SORUN GİDERME
   "Hiç tıklama kaydedilmedi" / "Hiç tık ya da tuş kaydedilmedi"
@@ -128,5 +188,14 @@ SORUN GİDERME
       hareketi yeniden kaydedin.
   Hiçbir şey olmuyor / tıklamalar kaydedilmiyor
       Eski program yönetici olarak çalışıyor olabilir (yukarıya bakın).
+  Kısayola basınca hiçbir şey olmuyor
+      Düğmenin sağında kısayol yazmıyorsa Ayarlar'daki "Kısayolla çalıştır"
+      kapalıdır. Kısayol yazısı pembe ise o birleşimi başka bir program
+      kullanıyor; harekete başka bir kısayol atayın.
+  Hareket hemen duruyor
+      Fareyle durdurma size fazla hassas geliyor olabilir. Ayarlar'da
+      "Mesafe (piksel)" değerini büyütün ya da "Fare oynatılınca dursun"u
+      kapatın. Klavyeye dokunduğunuz için duruyorsa "Klavyede bir tuşa
+      basınca dursun"u kapatabilirsiniz.
   Alt satırda "kayıt dosyası yazılamıyor" uyarısı
       USB yazmaya kapalı olabilir; ayarlar ve hareketler kaydedilmez.

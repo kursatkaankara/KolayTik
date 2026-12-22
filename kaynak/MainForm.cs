@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Drawing;
 using System.IO;
+using System.Text;
 using System.Windows.Forms;
 
 namespace KolayTik
@@ -13,7 +14,9 @@ namespace KolayTik
         Armed,
         Recording,
         Naming,
-        Playing
+        Playing,
+        /// <summary>Kisayola basildi; hareket baslamadan once kisayol tuslarinin birakilmasi bekleniyor.</summary>
+        Waiting
     }
 
     /// <summary>Odak almayan, odak cercevesi cizmeyen duz dugme.</summary>
@@ -74,6 +77,65 @@ namespace KolayTik
         }
     }
 
+    /// <summary>Hareket dugmesi: ortada hareketin adi, sagda (varsa) baslatma kisayolu.</summary>
+    internal sealed class MacroButton : FlatButton
+    {
+        private const TextFormatFlags NameFlags = TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter |
+                                                  TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis |
+                                                  TextFormatFlags.NoPrefix;
+        /// <summary>Sigmayan ad: soldan baslar, sonu "…" ile kesilir.</summary>
+        private const TextFormatFlags LongNameFlags = TextFormatFlags.Left | TextFormatFlags.VerticalCenter |
+                                                      TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis |
+                                                      TextFormatFlags.NoPrefix;
+        private const TextFormatFlags KeyFlags = TextFormatFlags.Right | TextFormatFlags.VerticalCenter |
+                                                 TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis |
+                                                 TextFormatFlags.NoPrefix;
+        private string title = "";
+        private string hotkey = "";
+        private Color hotkeyColor = Color.White;
+
+        /// <summary>Kisayol yazisinin yazi tipi.</summary>
+        public Font HotkeyFont;
+
+        public void SetContent(string name, string hotkeyText, Color hotkeyTextColor)
+        {
+            title = name ?? "";
+            hotkey = hotkeyText ?? "";
+            hotkeyColor = hotkeyTextColor;
+            AccessibleName = hotkey.Length == 0 ? title : title + " (" + hotkey + ")";
+            Invalidate();
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            base.OnPaint(e); // zemin (Text bos oldugu icin yazi cizilmez)
+
+            Rectangle r = Rectangle.Inflate(ClientRectangle, -8, -2);
+            if (r.Width <= 0 || r.Height <= 0) return;
+            if (hotkey.Length == 0)
+            {
+                TextRenderer.DrawText(e.Graphics, title, Font, r, ForeColor, NameFlags);
+                return;
+            }
+
+            Font kf = HotkeyFont ?? Font;
+            const int gap = 6;
+            int kw = Math.Min(TextRenderer.MeasureText(e.Graphics, hotkey, kf, r.Size, KeyFlags).Width, r.Width / 2);
+            TextRenderer.DrawText(e.Graphics, hotkey, kf, new Rectangle(r.Right - kw, r.Top, kw, r.Height), hotkeyColor, KeyFlags);
+
+            // Ad mumkunse dugmenin tam ortasinda; sigmazsa kisayolun soluna kadar olan alanda.
+            int nw = TextRenderer.MeasureText(e.Graphics, title, Font, new Size(int.MaxValue, r.Height), NameFlags).Width;
+            Rectangle nr = new Rectangle(r.Left + kw + gap, r.Top, r.Width - 2 * (kw + gap), r.Height);
+            TextFormatFlags flags = NameFlags;
+            if (nw > nr.Width)
+            {
+                nr = new Rectangle(r.Left, r.Top, r.Width - kw - gap, r.Height);
+                if (nw > nr.Width) flags = LongNameFlags;
+            }
+            if (nr.Width > 0) TextRenderer.DrawText(e.Graphics, title, Font, nr, ForeColor, flags);
+        }
+    }
+
     /// <summary>Acik/kapali dugmesi.</summary>
     internal sealed class FlatToggle : CheckBox
     {
@@ -109,6 +171,8 @@ namespace KolayTik
         private static readonly Color CGreenHover = Color.FromArgb(21, 128, 61);
         private static readonly Color CGray = Color.FromArgb(226, 232, 240);
         private static readonly Color CGrayHover = Color.FromArgb(203, 213, 225);
+        private static readonly Color CHotkeyText = Color.FromArgb(219, 234, 254);
+        private static readonly Color CHotkeyFail = Color.FromArgb(254, 202, 202);
 
         private static readonly string[] SpeedNames = { "0,5x  yavaş", "1x  normal", "1,5x", "2x", "3x" };
 
@@ -120,6 +184,15 @@ namespace KolayTik
         private readonly Timer saveTimer = new Timer();
         private readonly Timer statusTimer = new Timer();
         private readonly Timer escTimer = new Timer();
+        private readonly Timer waitTimer = new Timer();
+        private readonly HotkeyHost hotkeys;
+        private readonly Dictionary<int, Macro> hotkeyMap = new Dictionary<int, Macro>();
+        /// <summary>Su an kayitli kisayollarin ozeti; degismediyse yeniden kaydetmeye gerek yok.</summary>
+        private string hotkeySig = "";
+        /// <summary>Baska bir program kullandigi icin kaydedilemeyen kisayollarin hareketleri (Macro.Id).</summary>
+        private List<int> hotkeyFailed = new List<int>();
+        private Macro waitMacro;
+        private int waitTick;
 
         private UiMode mode = UiMode.Idle;
         private bool clickThrough;
@@ -151,10 +224,18 @@ namespace KolayTik
         private CheckBox chkReturn;
         private CheckBox chkKeyboard;
         private Label lblKeyboardWarn;
+        private CheckBox chkStopMouse;
+        private NumericUpDown numMouseStop;
+        private Label lblMouseStop;
+        private CheckBox chkStopKey;
+        private CheckBox chkHotkeys;
+        private readonly List<Label> wrapLabels = new List<Label>();
         private ContextMenuStrip macroMenu;
+        private ToolStripMenuItem miHotkey;
         private ToolStripMenuItem miUp;
         private ToolStripMenuItem miDown;
         private Font macroFont;
+        private Font hotkeyFont;
 
         public MainForm(string dataPath)
         {
@@ -180,6 +261,7 @@ namespace KolayTik
             }
 
             macroFont = new Font(Font.FontFamily, 10f, FontStyle.Bold);
+            hotkeyFont = new Font(Font.FontFamily, 8.25f);
             tip.ShowAlways = true;
 
             BuildMenu();
@@ -214,11 +296,28 @@ namespace KolayTik
             };
             escTimer.Interval = 40;
             escTimer.Tick += EscTimer_Tick;
+            waitTimer.Interval = 15;
+            waitTimer.Tick += WaitTimer_Tick;
+
+            hotkeys = new HotkeyHost();
+            hotkeys.Pressed = OnHotkeyPressed;
 
             ApplySettingsToWindow();
+            UpdateHotkeys();
             RebuildMacros();
             SetReadyStatus();
             loaded = true;
+        }
+
+        /// <summary>Arayuz durumu. Her degisimde klavye kisayollari da guncellenir.</summary>
+        private UiMode Mode
+        {
+            get { return mode; }
+            set
+            {
+                mode = value;
+                UpdateHotkeys();
+            }
         }
 
         // ------------------------------------------------------------------ yardimcilar
@@ -447,17 +546,8 @@ namespace KolayTik
                 "0 = hiç şeffaf değil, " + AppData.MaxTransparency + " = en şeffaf. Değişiklik anında uygulanır.\n" +
                 "Ana ekrandaki kaydırıcı yalnızca o anki şeffaflığı değiştirir.");
 
-            lblTransparencyHint = new Label();
-            lblTransparencyHint.AutoSize = true;
-            lblTransparencyHint.Anchor = AnchorStyles.Left | AnchorStyles.Right;
-            lblTransparencyHint.ForeColor = CMuted;
-            lblTransparencyHint.Font = new Font(Font.FontFamily, 8.25f);
-            lblTransparencyHint.Margin = new Padding(0, 0, 0, S(4));
-            lblTransparencyHint.Text = "%0 – %" + AppData.MaxTransparency + ". Program her açılışta bu değerle başlar; " +
-                                       "ana ekrandaki kaydırıcı yalnızca o anı değiştirir.";
-            t.Controls.Add(lblTransparencyHint, 0, row);
-            t.SetColumnSpan(lblTransparencyHint, 2);
-            row++;
+            lblTransparencyHint = AddHint(t, ref row, "%0 – %" + AppData.MaxTransparency +
+                ". Program her açılışta bu değerle başlar; ana ekrandaki kaydırıcı yalnızca o anı değiştirir.", 0);
 
             cmbSpeed = new ComboBox();
             cmbSpeed.DropDownStyle = ComboBoxStyle.DropDownList;
@@ -490,6 +580,7 @@ namespace KolayTik
             lblKeyboardWarn.Visible = false;
             t.Controls.Add(lblKeyboardWarn, 0, row);
             t.SetColumnSpan(lblKeyboardWarn, 2);
+            wrapLabels.Add(lblKeyboardWarn);
             row++;
 
             chkReturn = new CheckBox();
@@ -501,31 +592,76 @@ namespace KolayTik
                 data.ReturnCursor = chkReturn.Checked;
                 MarkDirty();
             };
-            tip.SetToolTip(chkReturn, "Hareket bitince fare imleci, tıkladığınız düğmenin üzerine geri gelir.");
+            tip.SetToolTip(chkReturn, "Hareket bitince fare imleci, hareket başlarken bulunduğu yere geri gelir.");
             t.Controls.Add(chkReturn, 0, row);
             t.SetColumnSpan(chkReturn, 2);
             row++;
+
+            // --- Oynatmayi durdurma
+            AddHeader(t, ref row, "Oynatmayı durdurma");
+
+            chkStopMouse = AddCheck(t, ref row, "Fare oynatılınca dursun");
+            chkStopMouse.CheckedChanged += ChkStopMouse_CheckedChanged;
+            tip.SetToolTip(chkStopMouse, "Açıkken hareket çalışırken fareyi aşağıdaki mesafeden fazla oynatırsanız,\n" +
+                "tıklarsanız ya da tekerleği çevirirseniz hareket durur.\n" +
+                "Kapalıyken fare hareketi durdurmaz (ESC her zaman durdurur).");
+
+            numMouseStop = new NumericUpDown();
+            numMouseStop.Minimum = AppData.MinMouseStop;
+            numMouseStop.Maximum = AppData.MaxMouseStop;
+            numMouseStop.Increment = 10;
+            numMouseStop.Dock = DockStyle.Fill;
+            numMouseStop.TextAlign = HorizontalAlignment.Right;
+            numMouseStop.ValueChanged += NumMouseStop_Changed;
+            numMouseStop.TextChanged += NumMouseStop_Changed; // yazarken de hemen uygula
+            lblMouseStop = AddSettingRow(t, ref row, "Mesafe (piksel)", numMouseStop);
+            lblMouseStop.Margin = new Padding(S(18), lblMouseStop.Margin.Top, lblMouseStop.Margin.Right, lblMouseStop.Margin.Bottom);
+            tip.SetToolTip(numMouseStop, "Hareket çalışırken fareyi toplam bu kadar piksel oynatırsanız hareket durur.\n" +
+                "Fazla hassas geliyorsa büyütün (ör. 100 - 200). Eski sürümlerde 24'tü.\n" +
+                AppData.MinMouseStop + " - " + AppData.MaxMouseStop + " arası bir sayı yazın.");
+            AddHint(t, ref row, "Hareket çalışırken fare toplam bu kadar oynarsa durur. Fazla hassas geliyorsa " +
+                "artırın (ör. 100 – 200). Tıklamak ve tekerleği çevirmek hemen durdurur.", S(18));
+
+            chkStopKey = AddCheck(t, ref row, "Klavyede bir tuşa basınca dursun");
+            chkStopKey.CheckedChanged += ChkStopKey_CheckedChanged;
+            tip.SetToolTip(chkStopKey, "Açıkken hareket çalışırken (düğmeyle ya da kısayolla başlatılmış olsun)\n" +
+                "klavyede herhangi bir tuşa basarsanız hareket durur; basılan tuş eski programa gitmez.\n" +
+                "Kapalıyken yalnızca ESC durdurur; bastığınız tuşlar hareketle karışabilir.");
+            AddHint(t, ref row, "Basılan tuş eski programa gitmez. ESC her zaman durdurur.", S(18));
+
+            // --- Klavye kisayollari
+            AddHeader(t, ref row, "Klavye kısayolları");
+
+            chkHotkeys = AddCheck(t, ref row, "Kısayolla çalıştır");
+            chkHotkeys.CheckedChanged += ChkHotkeys_CheckedChanged;
+            tip.SetToolTip(chkHotkeys, "Açıkken kısayol atadığınız hareketler, Kolay Tık açık olduğu sürece\n" +
+                "o tuşlara basınca hangi program öndeyse orada çalışır.\n" +
+                "Kısayol atamak için hareket düğmesine sağ tıklayıp “Kısayol ata…” seçin.");
+            AddHint(t, ref row, "Kısayol atamak için hareket düğmesine sağ tıklayıp “Kısayol ata…” seçin. " +
+                "Kısayol, Kolay Tık açıkken hangi program öndeyse orada çalışır; kayıt ve oynatma sırasında çalışmaz.", S(18));
 
             Label help = new Label();
             help.AutoSize = true;
             help.Anchor = AnchorStyles.Left | AnchorStyles.Right;
             help.ForeColor = CMuted;
-            help.Margin = new Padding(0, S(8), 0, 0);
+            help.Margin = new Padding(0, S(12), 0, 0);
             help.Text = HelpText();
             t.Controls.Add(help, 0, row);
             t.SetColumnSpan(help, 2);
+            wrapLabels.Add(help);
             row++;
 
             t.RowCount = row;
             settingsView.Controls.Add(t);
 
-            // Uzun yardim metni dar pencerede satir kaydirsin.
+            // Uzun yazilar dar pencerede satir kaydirsin.
             EventHandler fit = delegate
             {
                 int w = settingsView.ClientSize.Width - settingsView.Padding.Horizontal - S(4);
-                help.MaximumSize = new Size(Math.Max(S(80), w), 0);
-                lblTransparencyHint.MaximumSize = new Size(Math.Max(S(80), w), 0);
-                lblKeyboardWarn.MaximumSize = new Size(Math.Max(S(80), w - S(18)), 0);
+                foreach (Label l in wrapLabels)
+                {
+                    l.MaximumSize = new Size(Math.Max(S(80), w - l.Margin.Left), 0);
+                }
             };
             settingsView.ClientSizeChanged += fit;
             fit(this, EventArgs.Empty);
@@ -540,16 +676,17 @@ namespace KolayTik
                    "    (klavye kaydı açıksa yazdıklarınız da kaydedilir).\n" +
                    "4) Bitirmek için yine SAĞ TIK yapın, isim verin.\n" +
                    "5) Oluşan düğmeye tek tık = işlem tekrarlanır.\n\n" +
-                   "• Düğmeye sağ tık: yeniden adlandır, yeniden kaydet, sırala, sil.\n" +
+                   "• Düğmeye sağ tık: yeniden adlandır, kısayol ata, yeniden kaydet, sırala, sil.\n" +
+                   "• Kısayol atanmış hareket o tuşlara basınca da çalışır; kısayol düğmenin sağında yazar.\n" +
                    "• Kayıt sırasında Shift + SAĞ TIK: kaydı bitirmez, normal sağ tık olarak yapılır ve kaydedilir (ör. menü açmak için).\n" +
-                   "• ESC: kaydı iptal eder, oynatmayı durdurur (ESC kaydedilmez).\n" +
+                   "• ESC: kaydı iptal eder, oynatmayı her zaman durdurur (ESC kaydedilmez).\n" +
                    "• Kayıt düğmesinin alt satırı klavye kaydının açık olup olmadığını gösterir.\n" +
-                   "• Oynatırken fareyi oynatmak da durdurur.\n" +
+                   "• Oynatırken fareyi oynatmak ya da bir tuşa basmak da durdurur (yukarıdan açılıp kapatılır).\n" +
                    "• Şeffaflık: ana ekrandaki kaydırıcı o anı, buradaki “Varsayılan şeffaflık” açılış değerini değiştirir.\n" +
                    "• Kayıt ve oynatma sırasında bu pencere tıklamaları arkadaki programa geçirir.\n" +
                    "• Eski programı her zaman aynı yerde ve boyutta (tercihen tam ekran) kullanın.\n\n" +
                    "Ayarlar ve hareketler programın yanındaki " + Path.GetFileName(data.FilePath) +
-                   " dosyasında saklanır.\n\nKolay Tık 1.3";
+                   " dosyasında saklanır.\n\nKolay Tık 1.4";
         }
 
         private NumericUpDown MakeNumber(int min)
@@ -564,7 +701,7 @@ namespace KolayTik
             return n;
         }
 
-        private void AddSettingRow(TableLayoutPanel t, ref int row, string text, Control c)
+        private Label AddSettingRow(TableLayoutPanel t, ref int row, string text, Control c)
         {
             Label l = new Label();
             l.Text = text;
@@ -575,6 +712,50 @@ namespace KolayTik
             t.Controls.Add(l, 0, row);
             t.Controls.Add(c, 1, row);
             row++;
+            return l;
+        }
+
+        /// <summary>Iki sutunu kaplayan kalin bolum basligi.</summary>
+        private void AddHeader(TableLayoutPanel t, ref int row, string text)
+        {
+            Label l = new Label();
+            l.Text = text;
+            l.AutoSize = true;
+            l.Anchor = AnchorStyles.Left;
+            l.Font = new Font(Font.FontFamily, 9.75f, FontStyle.Bold);
+            l.Margin = new Padding(0, S(14), 0, S(2));
+            t.Controls.Add(l, 0, row);
+            t.SetColumnSpan(l, 2);
+            row++;
+        }
+
+        private CheckBox AddCheck(TableLayoutPanel t, ref int row, string text)
+        {
+            CheckBox c = new CheckBox();
+            c.Text = text;
+            c.AutoSize = true;
+            c.Margin = new Padding(0, S(6), 0, 0);
+            t.Controls.Add(c, 0, row);
+            t.SetColumnSpan(c, 2);
+            row++;
+            return c;
+        }
+
+        /// <summary>Iki sutunu kaplayan, dar pencerede satir kaydiran kucuk gri aciklama.</summary>
+        private Label AddHint(TableLayoutPanel t, ref int row, string text, int indent)
+        {
+            Label l = new Label();
+            l.AutoSize = true;
+            l.Anchor = AnchorStyles.Left | AnchorStyles.Right;
+            l.ForeColor = CMuted;
+            l.Font = new Font(Font.FontFamily, 8.25f);
+            l.Margin = new Padding(indent, 0, 0, S(4));
+            l.Text = text;
+            t.Controls.Add(l, 0, row);
+            t.SetColumnSpan(l, 2);
+            wrapLabels.Add(l);
+            row++;
+            return l;
         }
 
         private void BuildMenu()
@@ -587,6 +768,9 @@ namespace KolayTik
 
             ToolStripMenuItem miRename = new ToolStripMenuItem("Yeniden adlandır…");
             miRename.Click += delegate { RunFromMenu(RenameMacro); };
+
+            miHotkey = new ToolStripMenuItem("Kısayol ata…");
+            miHotkey.Click += delegate { RunFromMenu(AssignHotkey); };
 
             ToolStripMenuItem miRerecord = new ToolStripMenuItem("Yeniden kaydet");
             miRerecord.Click += delegate { RunFromMenu(StartRecording); };
@@ -604,7 +788,7 @@ namespace KolayTik
             macroMenu.Items.AddRange(new ToolStripItem[]
             {
                 miPlay, new ToolStripSeparator(),
-                miRename, miRerecord, new ToolStripSeparator(),
+                miRename, miHotkey, miRerecord, new ToolStripSeparator(),
                 miUp, miDown, new ToolStripSeparator(),
                 miDelete
             });
@@ -629,6 +813,9 @@ namespace KolayTik
                 return;
             }
             int i = data.Macros.IndexOf(menuTarget);
+            miHotkey.ShortcutKeyDisplayString = menuTarget.HasHotkey
+                ? HotkeyText.ToText(menuTarget.HotkeyMods, menuTarget.HotkeyVk, "+")
+                : null;
             miUp.Enabled = i > 0;
             miDown.Enabled = i >= 0 && i < data.Macros.Count - 1;
         }
@@ -682,6 +869,12 @@ namespace KolayTik
             chkReturn.Checked = data.ReturnCursor;
             chkKeyboard.Checked = data.RecordKeyboard;
             lblKeyboardWarn.Visible = data.RecordKeyboard;
+            chkStopMouse.Checked = data.StopOnMouse;
+            numMouseStop.Value = AppData.Clamp(data.MouseStopDistance, AppData.MinMouseStop, AppData.MaxMouseStop);
+            numMouseStop.Enabled = data.StopOnMouse;
+            lblMouseStop.Enabled = data.StopOnMouse;
+            chkStopKey.Checked = data.StopOnKey;
+            chkHotkeys.Checked = data.HotkeysEnabled;
             SetRecordButton(UiMode.Idle);
         }
 
@@ -748,6 +941,40 @@ namespace KolayTik
             if (clickThrough && o > 0.99) o = 0.99;
             if (Math.Abs(Opacity - o) > 0.001) Opacity = o;
             lblTransparency.Text = "%" + tr;
+        }
+
+        private void ChkStopMouse_CheckedChanged(object sender, EventArgs e)
+        {
+            data.StopOnMouse = chkStopMouse.Checked;
+            numMouseStop.Enabled = chkStopMouse.Checked;
+            lblMouseStop.Enabled = chkStopMouse.Checked;
+            MarkDirty();
+        }
+
+        /// <summary>Durdurma mesafesi: gecerli bir sayi yazildigi anda kaydedilir.</summary>
+        private void NumMouseStop_Changed(object sender, EventArgs e)
+        {
+            int v;
+            if (!int.TryParse(numMouseStop.Text.Trim(), out v)) return;
+            if (v < AppData.MinMouseStop || v > AppData.MaxMouseStop) return; // gecersizse kutudan cikinca duzeltilir
+            if (data.MouseStopDistance == v) return;
+            data.MouseStopDistance = v;
+            MarkDirty();
+        }
+
+        private void ChkStopKey_CheckedChanged(object sender, EventArgs e)
+        {
+            data.StopOnKey = chkStopKey.Checked;
+            MarkDirty();
+        }
+
+        private void ChkHotkeys_CheckedChanged(object sender, EventArgs e)
+        {
+            data.HotkeysEnabled = chkHotkeys.Checked;
+            UpdateHotkeys();
+            RefreshMacroButtons();
+            if (loaded && mode == UiMode.Idle && !statusTimer.Enabled) SetReadyStatus();
+            MarkDirty();
         }
 
         private void CmbSpeed_SelectedIndexChanged(object sender, EventArgs e)
@@ -863,23 +1090,54 @@ namespace KolayTik
             holder.Height = S(42);
             holder.Padding = new Padding(0, 0, 0, S(5));
 
-            FlatButton b = new FlatButton();
+            MacroButton b = new MacroButton();
             b.Dock = DockStyle.Fill;
-            b.Text = m.Name;
             b.Tag = m;
             b.Font = macroFont;
-            b.AutoEllipsis = true;
+            b.HotkeyFont = hotkeyFont;
             Colorize(b, CBlue, Color.White, CBlueHover, 0);
             b.FlatAppearance.MouseDownBackColor = CBlueDown;
             b.ContextMenuStrip = macroMenu;
             b.Click += MacroButton_Click;
-            int keyCount = m.KeyCount;
-            string summary = m.ClickCount + " tık" + (keyCount > 0 ? " · " + keyCount + " tuş" : "") +
-                             " · " + (m.DurationMs / 1000.0).ToString("0.0") + " sn";
-            tip.SetToolTip(b, m.Name + "\n" + summary + "\nSağ tık: diğer seçenekler");
+            ApplyMacroButton(b, m);
 
             holder.Controls.Add(b);
             return holder;
+        }
+
+        /// <summary>Dugmedeki ad, kisayol ve ipucunu hareketin son durumuna gore yazar.</summary>
+        private void ApplyMacroButton(MacroButton b, Macro m)
+        {
+            bool failed = data.HotkeysEnabled && m.HasHotkey && hotkeyFailed.Contains(m.Id);
+            string shortText = m.HasHotkey && data.HotkeysEnabled ? HotkeyText.ToText(m.HotkeyMods, m.HotkeyVk, "+") : "";
+            b.SetContent(m.Name, shortText, failed ? CHotkeyFail : CHotkeyText);
+
+            int keyCount = m.KeyCount;
+            string summary = m.ClickCount + " tık" + (keyCount > 0 ? " · " + keyCount + " tuş" : "") +
+                             " · " + (m.DurationMs / 1000.0).ToString("0.0") + " sn";
+            string keyLine = "";
+            if (m.HasHotkey)
+            {
+                string kt = HotkeyText.ToText(m.HotkeyMods, m.HotkeyVk, " + ");
+                if (!data.HotkeysEnabled) keyLine = "\nKısayol: " + kt + " (kısayollar Ayarlar'da kapalı)";
+                else if (failed) keyLine = "\nKısayol: " + kt + " — başka bir program kullandığı için çalışmıyor";
+                else keyLine = "\nKısayol: " + kt;
+            }
+            tip.SetToolTip(b, m.Name + "\n" + summary + keyLine + "\nSağ tık: diğer seçenekler");
+        }
+
+        /// <summary>Dugmeleri yeniden olusturmadan kisayol yazilarini gunceller.</summary>
+        private void RefreshMacroButtons()
+        {
+            foreach (Control holder in macroPanel.Controls)
+            {
+                foreach (Control c in holder.Controls)
+                {
+                    MacroButton b = c as MacroButton;
+                    Macro m = b == null ? null : b.Tag as Macro;
+                    if (m != null) ApplyMacroButton(b, m);
+                }
+            }
         }
 
         private void ScrollToLast()
@@ -925,9 +1183,9 @@ namespace KolayTik
         private void RenameMacro(Macro m)
         {
             if (m == null || mode != UiMode.Idle) return;
-            mode = UiMode.Naming;
+            Mode = UiMode.Naming;
             string name = AskName("Yeniden adlandır", "Yeni isim:", m.Name);
-            mode = UiMode.Idle;
+            Mode = UiMode.Idle;
             if (name == null || name == m.Name) return;
             m.Name = name;
             RebuildMacros();
@@ -950,10 +1208,20 @@ namespace KolayTik
         private void DeleteMacro(Macro m)
         {
             if (m == null || mode != UiMode.Idle) return;
-            DialogResult r = MessageBox.Show(this, "“" + m.Name + "” silinsin mi?\n\nBu işlem geri alınamaz.",
-                "Kolay Tık", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
+            DialogResult r;
+            Mode = UiMode.Naming; // soru acikken kisayolla hareket baslamasin
+            try
+            {
+                r = MessageBox.Show(this, "“" + m.Name + "” silinsin mi?\n\nBu işlem geri alınamaz.",
+                    "Kolay Tık", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
+            }
+            finally
+            {
+                Mode = UiMode.Idle;
+            }
             if (r != DialogResult.Yes) return;
             data.Macros.Remove(m);
+            UpdateHotkeys(); // silinen hareketin kisayolu birakilsin
             RebuildMacros();
             SaveNow();
             SetStatus("“" + m.Name + "” silindi.", CMuted, true);
@@ -962,6 +1230,12 @@ namespace KolayTik
         // ------------------------------------------------------------------ oynatma
 
         private void PlayMacro(Macro m)
+        {
+            PlayMacro(m, false);
+        }
+
+        /// <param name="fromHotkey">Klavye kisayoluyla baslatildi (pencere arkada olabilir).</param>
+        private void PlayMacro(Macro m, bool fromHotkey)
         {
             if (m == null || mode != UiMode.Idle) return;
 
@@ -975,37 +1249,72 @@ namespace KolayTik
                     "Tıklamalar yanlış yerlere gidebilir. Yine de çalıştırılsın mı?\n\n" +
                     "(Sorunsuz biterse bu ekran düzeni hatırlanır.)",
                     m.Name, m.Screen.Width, m.Screen.Height, vs.Width, vs.Height);
-                DialogResult r = MessageBox.Show(this, msg, "Kolay Tık", MessageBoxButtons.YesNo,
-                    MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
+                if (fromHotkey) BringToUser();
+                DialogResult r;
+                Mode = UiMode.Naming; // soru acikken ikinci bir kisayol hareket baslatmasin
+                try
+                {
+                    r = MessageBox.Show(this, msg, "Kolay Tık", MessageBoxButtons.YesNo,
+                        MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
+                }
+                finally
+                {
+                    Mode = UiMode.Idle;
+                }
                 if (r != DialogResult.Yes) return;
                 confirmed = true;
             }
 
             ShowSettings(false);
-            mode = UiMode.Playing;
+            Mode = UiMode.Playing;
             playingMacro = m;
             playingConfirmedScreen = confirmed;
             SetClickThrough(true);
-            SetStatus("“" + m.Name + "” çalışıyor…  Durdur: ESC veya fareyi oynatın.", CBlue, false);
+            SetStatus("“" + m.Name + "” çalışıyor…  Durdur: " + StopHint(), CBlue, false);
 
             // Kayitta oldugu gibi, baslangic noktasindaki pencereyi aktif et; aktiflesmesi icin kisa bekle.
             MacroEvent first = m.Events[0];
             bool activated = Input.ActivateWindowAt(first.X, first.Y, Handle);
 
-            if (!player.Play(m, data.Speed, data.ReturnCursor, activated ? 120 : 0))
+            PlayOptions o = new PlayOptions();
+            o.Speed = data.Speed;
+            o.ReturnCursor = data.ReturnCursor;
+            o.StartDelayMs = activated ? 120 : 0;
+            o.StopOnMouse = data.StopOnMouse;
+            o.MouseStopDistance = data.MouseStopDistance;
+            o.StopOnKey = data.StopOnKey;
+
+            if (!player.Play(m, o))
             {
-                mode = UiMode.Idle;
+                Mode = UiMode.Idle;
                 playingMacro = null;
                 SetClickThrough(false);
                 SetStatus("Hareket başlatılamadı.", CRed, true);
             }
         }
 
+        /// <summary>Durum satiri icin: oynatma nasil durdurulur (ayarlara gore).</summary>
+        private string StopHint()
+        {
+            if (data.StopOnMouse && data.StopOnKey) return "ESC, fare ya da herhangi bir tuş.";
+            if (data.StopOnMouse) return "ESC ya da fareyi oynatın.";
+            if (data.StopOnKey) return "ESC ya da herhangi bir tuş.";
+            return "ESC.";
+        }
+
+        /// <summary>Pencereyi (simge durumundaysa geri getirip) one alir.</summary>
+        private void BringToUser()
+        {
+            if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+            Show();
+            Input.ForceForeground(Handle);
+        }
+
         private void OnPlayFinished(bool completed, StopReason reason)
         {
             Macro m = playingMacro;
             playingMacro = null;
-            mode = UiMode.Idle;
+            Mode = UiMode.Idle;
             SetClickThrough(false);
             if (m == null || reason == StopReason.Closing) return;
 
@@ -1036,6 +1345,198 @@ namespace KolayTik
             }
         }
 
+        // ------------------------------------------------------------------ klavye kisayollari
+
+        /// <summary>
+        /// Kisayollari Windows'a kaydeder ya da kaldirir. Yalnizca bos beklerken (ve kisayol tuslarinin
+        /// birakilmasi beklenirken) kayitlidirlar; kayit, oynatma ve pencereler acikken kaldirilir ki
+        /// bu tuslar eski programa normal sekilde gitsin ve kayitla oynatma ayni olsun.
+        /// </summary>
+        private void UpdateHotkeys()
+        {
+            if (hotkeys == null) return;
+            bool want = data.HotkeysEnabled && (mode == UiMode.Idle || mode == UiMode.Waiting);
+            StringBuilder sb = new StringBuilder();
+            if (want)
+            {
+                foreach (Macro m in data.Macros)
+                {
+                    if (m.HasHotkey) sb.Append(m.Id).Append(':').Append(m.HotkeyMods).Append(',').Append(m.HotkeyVk).Append(';');
+                }
+            }
+            string sig = sb.ToString();
+            if (sig == hotkeySig) return;
+
+            hotkeys.UnregisterAll();
+            hotkeyMap.Clear();
+            hotkeySig = sig;
+            if (!want)
+            {
+                // Gecici olarak kaldirildi; kullanilamayan kisayol listesi yalnizca ozellik kapatilinca temizlenir.
+                if (!data.HotkeysEnabled && hotkeyFailed.Count > 0)
+                {
+                    hotkeyFailed = new List<int>();
+                    RefreshMacroButtons();
+                }
+                return;
+            }
+
+            List<int> failed = new List<int>();
+            int id = 0;
+            foreach (Macro m in data.Macros)
+            {
+                if (!m.HasHotkey) continue;
+                id++;
+                if (hotkeys.Register(id, m.HotkeyMods, m.HotkeyVk)) hotkeyMap[id] = m;
+                else failed.Add(m.Id);
+            }
+
+            bool changed = failed.Count != hotkeyFailed.Count;
+            for (int i = 0; !changed && i < failed.Count; i++) changed = failed[i] != hotkeyFailed[i];
+            if (!changed) return;
+            hotkeyFailed = failed;
+            RefreshMacroButtons();
+            if (loaded && mode == UiMode.Idle && !statusTimer.Enabled) SetReadyStatus();
+        }
+
+        private void OnHotkeyPressed(int id)
+        {
+            Macro m;
+            if (!hotkeyMap.TryGetValue(id, out m)) return;
+            if (mode != UiMode.Idle || !data.HotkeysEnabled || !data.Macros.Contains(m)) return;
+
+            // Alt birakilinca ondeki programin menusu acilmasin (hareketin ilk tuslari menuye gitmesin).
+            if ((m.HotkeyMods & HotkeyText.ModAlt) != 0) Input.MaskMenuKey();
+
+            // Kisayol tuslari hala basili: birakilmadan baslarsa tiklar Ctrl + tik, yazilar Ctrl + harf olur.
+            waitMacro = m;
+            waitTick = Environment.TickCount;
+            Mode = UiMode.Waiting;
+            SetStatus("“" + m.Name + "” kısayolla başlatılıyor…  Tuşları bırakın.", CBlue, false);
+            waitTimer.Start();
+        }
+
+        private void WaitTimer_Tick(object sender, EventArgs e)
+        {
+            if (mode != UiMode.Waiting)
+            {
+                waitTimer.Stop();
+                return;
+            }
+            Macro m = waitMacro;
+            if (Input.EscapePressed())
+            {
+                EndWaiting();
+                SetStatus("Başlatılmadı (ESC).", CMuted, true);
+                return;
+            }
+            if (m == null || !data.Macros.Contains(m))
+            {
+                EndWaiting();
+                SetReadyStatus();
+                return;
+            }
+            if (Input.AnyModifierDown() || Input.KeyIsDown(m.HotkeyVk))
+            {
+                if (unchecked(Environment.TickCount - waitTick) > 5000)
+                {
+                    EndWaiting();
+                    SetStatus("Kısayol tuşları bırakılmadı; “" + m.Name + "” başlatılmadı.", CRed, true);
+                }
+                return;
+            }
+            EndWaiting();
+            PlayMacro(m, true);
+        }
+
+        private void EndWaiting()
+        {
+            waitTimer.Stop();
+            waitMacro = null;
+            if (mode == UiMode.Waiting) Mode = UiMode.Idle;
+        }
+
+        private Macro FindByHotkey(int mods, int vk, Macro except)
+        {
+            foreach (Macro m in data.Macros)
+            {
+                if (m != except && m.HotkeyEquals(mods, vk)) return m;
+            }
+            return null;
+        }
+
+        /// <summary>Sag tik menusu: harekete baslatma kisayolu atar, degistirir ya da kaldirir.</summary>
+        private void AssignHotkey(Macro m)
+        {
+            if (m == null || mode != UiMode.Idle) return;
+            Mode = UiMode.Naming; // kisayollar kaldirilir ki pencere o tuslari da yakalayabilsin
+            bool changed = false;
+            try
+            {
+                int mods = m.HotkeyMods;
+                int vk = m.HotkeyVk;
+                while (true)
+                {
+                    using (HotkeyDialog d = new HotkeyDialog(m.Name, mods, vk, scale))
+                    {
+                        if (d.ShowDialog(this) != DialogResult.OK) return;
+                        mods = d.HotkeyMods;
+                        vk = d.HotkeyVk;
+                    }
+
+                    if (vk == 0)
+                    {
+                        if (!m.HasHotkey) return;
+                        m.SetHotkey(0, 0);
+                        changed = true;
+                        SetStatus("“" + m.Name + "” kısayolu kaldırıldı.", CMuted, true);
+                        break;
+                    }
+                    if (m.HotkeyEquals(mods, vk)) return;
+
+                    string text = HotkeyText.ToText(mods, vk, " + ");
+                    Macro other = FindByHotkey(mods, vk, m);
+                    if (other != null)
+                    {
+                        DialogResult r = MessageBox.Show(this,
+                            text + " şu an “" + other.Name + "” hareketinin kısayolu.\n\n" +
+                            "Oradan kaldırılıp “" + m.Name + "” hareketine atansın mı?",
+                            "Kolay Tık", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
+                        if (r != DialogResult.Yes) continue;
+                    }
+                    if (!hotkeys.IsAvailable(mods, vk))
+                    {
+                        MessageBox.Show(this, text + " başka bir program tarafından kullanılıyor; Kolay Tık bu kısayolu " +
+                            "kullanamaz.\n\nLütfen başka bir kısayol seçin (ör. Ctrl + Shift + bir harf ya da bir F tuşu).",
+                            "Kolay Tık", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        continue;
+                    }
+                    if (other != null) other.SetHotkey(0, 0);
+                    m.SetHotkey(mods, vk);
+                    changed = true;
+                    SetStatus("“" + m.Name + "” kısayolu: " + text + ".", CGreen, true);
+                    break;
+                }
+            }
+            finally
+            {
+                Mode = UiMode.Idle;
+                if (changed)
+                {
+                    RefreshMacroButtons();
+                    SaveNow();
+                }
+            }
+
+            if (m.HasHotkey && !data.HotkeysEnabled)
+            {
+                DialogResult r = MessageBox.Show(this,
+                    "Klavye kısayoluyla başlatma Ayarlar'da kapalı; kısayol şu an çalışmaz.\n\nŞimdi açılsın mı?",
+                    "Kolay Tık", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+                if (r == DialogResult.Yes) chkHotkeys.Checked = true; // kaydeder ve kisayollari kurar
+            }
+        }
+
         // ------------------------------------------------------------------ kayit
 
         private void BtnRecord_Click(object sender, EventArgs e)
@@ -1063,7 +1564,7 @@ namespace KolayTik
                 return;
             }
             rerecordTarget = target;
-            mode = UiMode.Armed;
+            Mode = UiMode.Armed;
             armedTick = Environment.TickCount;
             SetRecordButton(UiMode.Armed);
             SetRecordingStatus(target == null
@@ -1075,7 +1576,7 @@ namespace KolayTik
         private void OnRecordStarted()
         {
             if (mode != UiMode.Armed) return;
-            mode = UiMode.Recording;
+            Mode = UiMode.Recording;
             SetClickThrough(true);
             SetRecordButton(UiMode.Recording);
             SetRecordingStatus(data.RecordKeyboard
@@ -1111,7 +1612,7 @@ namespace KolayTik
         {
             escTimer.Stop();
             rerecordTarget = null;
-            mode = UiMode.Idle;
+            Mode = UiMode.Idle;
             SetClickThrough(false);
             SetRecordButton(UiMode.Idle);
             SetStatus("Kayıt iptal edildi.", CMuted, true);
@@ -1127,7 +1628,7 @@ namespace KolayTik
 
             if (events == null)
             {
-                mode = UiMode.Idle;
+                Mode = UiMode.Idle;
                 SetStatus(data.RecordKeyboard
                     ? "Hiç tık ya da tuş kaydedilmedi, kayıt iptal edildi."
                     : "Hiç tıklama kaydedilmedi, kayıt iptal edildi.", CRed, true);
@@ -1141,17 +1642,17 @@ namespace KolayTik
             {
                 target.Events = events;
                 target.Screen = vs;
-                mode = UiMode.Idle;
+                Mode = UiMode.Idle;
                 RebuildMacros();
                 SaveNow();
                 SetStatus("“" + target.Name + "” yeniden kaydedildi (" + actions + ").", CGreen, true);
                 return;
             }
 
-            mode = UiMode.Naming;
+            Mode = UiMode.Naming;
             SetStatus("Kayıt bitti (" + actions + "). Bir isim verin.", CText, false);
             string name = AskName("Yeni hareket", "Bu hareket için bir isim yazın:", NextDefaultName());
-            mode = UiMode.Idle;
+            Mode = UiMode.Idle;
             if (name == null)
             {
                 SetStatus("Kayıt eklenmedi (isim verilmedi).", CMuted, true);
@@ -1232,6 +1733,11 @@ namespace KolayTik
                 SetStatus("Uyarı: kayıt dosyası yazılamıyor (USB yazmaya kapalı olabilir).", CRed, false);
                 return;
             }
+            if (data.HotkeysEnabled && hotkeyFailed.Count > 0)
+            {
+                SetStatus("Uyarı: " + hotkeyFailed.Count + " kısayol çalışmıyor (başka bir program kullanıyor).", CRed, false);
+                return;
+            }
             SetStatus(data.Macros.Count == 0
                 ? "Hazır."
                 : "Hazır. Çalıştırmak için bir harekete tıklayın.", CMuted, false);
@@ -1279,6 +1785,7 @@ namespace KolayTik
             base.OnFormClosing(e);
             if (e.Cancel) return;
             escTimer.Stop();
+            waitTimer.Stop();
             recorder.Cancel();
             player.Stop(StopReason.Closing);
             if (WindowState == FormWindowState.Normal)
@@ -1299,6 +1806,8 @@ namespace KolayTik
                 saveTimer.Dispose();
                 statusTimer.Dispose();
                 escTimer.Dispose();
+                waitTimer.Dispose();
+                if (hotkeys != null) hotkeys.Dispose();
             }
             base.Dispose(disposing);
         }

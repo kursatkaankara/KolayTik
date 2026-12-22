@@ -51,7 +51,28 @@ kaydedilir. Kayıt düğmesinin alt satırı bunun açık mı kapalı mı olduğ
 
 Ana ekrandan pencereyi her zaman üstte tutabilir ve şeffaflığını
 ayarlayabilirsiniz. Programın her açılışta başlayacağı şeffaflığı Ayarlar'daki
-**Varsayılan şeffaflık** kutusuna sayı yazarak belirlersiniz. Ayrıntılı kılavuz: [KolayTik/KULLANIM.txt](KolayTik/KULLANIM.txt)
+**Varsayılan şeffaflık** kutusuna sayı yazarak belirlersiniz.
+
+### Klavye kısayolu
+
+Hareket düğmesine sağ tıklayıp **Kısayol ata…** seçin ve istediğiniz tuşlara
+birlikte basın (ör. `Ctrl + Shift + 1` ya da `F8`). Kısayol düğmenin sağında
+görünür; o tuşlara basınca hareket, hangi program öndeyse orada çalışır.
+Hareket, kısayol tuşlarını bıraktığınızda başlar. Tüm kısayolları Ayarlar'daki
+**Kısayolla çalıştır** ile açıp kapatabilirsiniz.
+
+### Durdurma
+
+**ESC** her zaman durdurur. Ayarlar'daki şu seçenekler (varsayılan: açık)
+hareket düğmeyle de kısayolla da başlatılsa geçerlidir:
+
+- **Fare oynatılınca dursun**: fareyi oynatmak, tıklamak ya da tekerleği
+  çevirmek durdurur. Ne kadar oynatınca duracağını **Mesafe (piksel)** belirler
+  (varsayılan 24; fazla hassas geliyorsa ör. 100–200 yapın).
+- **Klavyede bir tuşa basınca dursun**: herhangi bir tuşa basmak durdurur,
+  basılan tuş eski programa gitmez.
+
+Ayrıntılı kılavuz: [KolayTik/KULLANIM.txt](KolayTik/KULLANIM.txt)
 
 ## Gizlilik
 
@@ -59,8 +80,9 @@ ayarlayabilirsiniz. Programın her açılışta başlayacağı şeffaflığı Ay
 - Klavye kaydıyla yazılanlar `KolayTik.ini` dosyasında açık metin olarak
   saklanır. Kayıt sırasında şifre, ad, TC kimlik no gibi kişisel bilgi
   yazmayın.
-- Klavye yalnızca klavye kaydı açıkken kayıt modunda ve klavye içeren bir
-  hareket oynatılırken dinlenir.
+- Klavye yalnızca klavye kaydı açıkken kayıt modunda ve bir hareket
+  oynatılırken (tuşla durdurma için) dinlenir. Kısayollar Windows'un kendi
+  kısayol özelliğiyle (RegisterHotKey) çalışır; bunun için klavye dinlenmez.
 
 ## Dosyanın doğruluğu
 

@@ -146,6 +146,35 @@ namespace KolayTik
         {
             return (Native.GetAsyncKeyState(Native.VK_SHIFT) & 0x8000) != 0;
         }
+
+        /// <summary>Verilen tus su an basili mi?</summary>
+        public static bool KeyIsDown(int vk)
+        {
+            return (Native.GetAsyncKeyState(vk) & 0x8000) != 0;
+        }
+
+        /// <summary>Ctrl, Alt, Shift ya da Windows tusundan biri basili mi?</summary>
+        public static bool AnyModifierDown()
+        {
+            return KeyIsDown(Native.VK_CONTROL) || KeyIsDown(Native.VK_MENU) || KeyIsDown(Native.VK_SHIFT) ||
+                   KeyIsDown(Native.VK_LWIN) || KeyIsDown(Native.VK_RWIN);
+        }
+
+        /// <summary>
+        /// Alt basiliyken atanmamis bir tusa basip birakir. Alt'li kisayoldan sonra Alt birakilinca
+        /// ondeki programin menu cubugu odak almasin diye kullanilir (tus hicbir sey yazmaz).
+        /// </summary>
+        public static void MaskMenuKey()
+        {
+            try
+            {
+                Key(Native.VK_MASK, 0, false, false);
+                Key(Native.VK_MASK, 0, false, true);
+            }
+            catch
+            {
+            }
+        }
     }
 
     /// <summary>Sistem genelinde dusuk seviyeli fare kancasi. Kuran is parcaciginin mesaj dongusu olmalidir.</summary>

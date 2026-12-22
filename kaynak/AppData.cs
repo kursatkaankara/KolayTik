@@ -45,10 +45,34 @@ namespace KolayTik
     /// <summary>Kaydedilmis bir hareket (dugme).</summary>
     internal sealed class Macro
     {
+        private static int nextId;
+
+        /// <summary>Calisma sirasinda hareketi tanimak icin (dosyaya yazilmaz).</summary>
+        public readonly int Id = ++nextId;
         public string Name = "Hareket";
         public List<MacroEvent> Events = new List<MacroEvent>();
         /// <summary>Kayit anindaki sanal ekran; farkli ekranda oynatirken uyarmak icin.</summary>
         public Rectangle Screen = Rectangle.Empty;
+        /// <summary>Baslatma kisayolunun degistiricileri (HotkeyText.ModCtrl vb.).</summary>
+        public int HotkeyMods;
+        /// <summary>Baslatma kisayolunun sanal tus kodu; 0 = kisayol yok.</summary>
+        public int HotkeyVk;
+
+        public bool HasHotkey
+        {
+            get { return HotkeyVk != 0; }
+        }
+
+        public void SetHotkey(int mods, int vk)
+        {
+            HotkeyVk = vk;
+            HotkeyMods = vk == 0 ? 0 : mods & HotkeyText.ModMask;
+        }
+
+        public bool HotkeyEquals(int mods, int vk)
+        {
+            return vk != 0 && HotkeyVk == vk && HotkeyMods == (mods & HotkeyText.ModMask);
+        }
 
         public int ClickCount
         {
@@ -113,6 +137,9 @@ namespace KolayTik
         public const int MaxSize = 2400;
         /// <summary>En fazla seffaflik (%). Pencere her zaman en az %25 gorunur kalir.</summary>
         public const int MaxTransparency = 75;
+        /// <summary>Oynatmayi durduran fare hareketi (piksel) icin sinirlar.</summary>
+        public const int MinMouseStop = 5;
+        public const int MaxMouseStop = 5000;
         public static readonly double[] Speeds = { 0.5, 1.0, 1.5, 2.0, 3.0 };
 
         public int Width = 270;
@@ -126,6 +153,14 @@ namespace KolayTik
         public bool ReturnCursor = true;
         /// <summary>Kayit sirasinda klavye de kaydedilsin mi (varsayilan: hayir).</summary>
         public bool RecordKeyboard = false;
+        /// <summary>Hareketler atanan klavye kisayollariyla da baslatilabilsin mi.</summary>
+        public bool HotkeysEnabled = true;
+        /// <summary>Oynatma sirasinda kullanici fareyi oynatir / tiklarsa dursun mu.</summary>
+        public bool StopOnMouse = true;
+        /// <summary>Oynatmayi durduran toplam fare hareketi (piksel). 1.3 ve oncesinde sabit 24'tu.</summary>
+        public int MouseStopDistance = 24;
+        /// <summary>Oynatma sirasinda klavyede bir tusa basilirsa dursun mu (ESC her zaman durdurur).</summary>
+        public bool StopOnKey = true;
         public List<Macro> Macros = new List<Macro>();
 
         public readonly string FilePath;
@@ -192,12 +227,28 @@ namespace KolayTik
                     {
                         ParseEvents(val, current.Events);
                     }
+                    else if (key == "kisayol")
+                    {
+                        ParseHotkey(val, current);
+                    }
                 }
             }
 
             d.Macros.RemoveAll(delegate(Macro m) { return m.Events.Count == 0; });
             d.Normalize();
             return d;
+        }
+
+        /// <summary>"degistiriciler,tus" bicimindeki kisayolu okur (ör. 6,49 = Ctrl+Shift+1).</summary>
+        private static void ParseHotkey(string val, Macro m)
+        {
+            string[] p = val.Split(',');
+            int mods, vk;
+            if (p.Length < 2 || !TryInt(p[0], out mods) || !TryInt(p[1], out vk)) return;
+            if (vk <= 0 || vk > 0xFE) return;
+            string error, warning;
+            if (!HotkeyText.Check(mods & HotkeyText.ModMask, vk, out error, out warning)) return;
+            m.SetHotkey(mods, vk);
         }
 
         private void ReadSetting(string key, string val)
@@ -241,6 +292,18 @@ namespace KolayTik
                 case "klavyekaydi":
                     RecordKeyboard = val == "1";
                     break;
+                case "kisayolilecalistir":
+                    HotkeysEnabled = val != "0";
+                    break;
+                case "fareiledurdur":
+                    StopOnMouse = val != "0";
+                    break;
+                case "faredurdurmamesafesi":
+                    if (TryInt(val, out i)) MouseStopDistance = i;
+                    break;
+                case "tusiledurdur":
+                    StopOnKey = val != "0";
+                    break;
             }
         }
 
@@ -249,7 +312,23 @@ namespace KolayTik
             Width = Clamp(Width, MinWidth, MaxSize);
             Height = Clamp(Height, MinHeight, MaxSize);
             DefaultTransparency = Clamp(DefaultTransparency, 0, MaxTransparency);
+            MouseStopDistance = Clamp(MouseStopDistance, MinMouseStop, MaxMouseStop);
             if (Array.IndexOf(Speeds, Speed) < 0) Speed = 1.0;
+
+            // Ayni kisayol birden fazla harekette olamaz: ilkinde kalir.
+            for (int i = 0; i < Macros.Count; i++)
+            {
+                Macro a = Macros[i];
+                if (!a.HasHotkey) continue;
+                for (int j = 0; j < i; j++)
+                {
+                    if (Macros[j].HotkeyEquals(a.HotkeyMods, a.HotkeyVk))
+                    {
+                        a.SetHotkey(0, 0);
+                        break;
+                    }
+                }
+            }
         }
 
         public bool Save(out string error)
@@ -273,6 +352,10 @@ namespace KolayTik
             sb.AppendLine("Hiz=" + Speed.ToString(ci));
             sb.AppendLine("ImleciGeriGetir=" + (ReturnCursor ? "1" : "0"));
             sb.AppendLine("KlavyeKaydi=" + (RecordKeyboard ? "1" : "0"));
+            sb.AppendLine("KisayolIleCalistir=" + (HotkeysEnabled ? "1" : "0"));
+            sb.AppendLine("FareIleDurdur=" + (StopOnMouse ? "1" : "0"));
+            sb.AppendLine("FareDurdurmaMesafesi=" + MouseStopDistance.ToString(ci));
+            sb.AppendLine("TusIleDurdur=" + (StopOnKey ? "1" : "0"));
 
             foreach (Macro m in Macros)
             {
@@ -283,6 +366,10 @@ namespace KolayTik
                 {
                     sb.AppendLine("Ekran=" + m.Screen.X.ToString(ci) + "," + m.Screen.Y.ToString(ci) + "," +
                                   m.Screen.Width.ToString(ci) + "," + m.Screen.Height.ToString(ci));
+                }
+                if (m.HasHotkey)
+                {
+                    sb.AppendLine("Kisayol=" + m.HotkeyMods.ToString(ci) + "," + m.HotkeyVk.ToString(ci));
                 }
                 sb.Append("Veri=");
                 for (int i = 0; i < m.Events.Count; i++)
