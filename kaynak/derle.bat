@@ -21,7 +21,7 @@ if not exist "..\KolayTik" mkdir "..\KolayTik"
 "%CSC%" /nologo /target:winexe /optimize+ /codepage:65001 /platform:anycpu ^
   /out:"..\KolayTik\KolayTik.exe" /win32icon:KolayTik.ico ^
   /r:System.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll ^
-  AppData.cs AssemblyInfo.cs Input.cs MainForm.cs NameDialog.cs Native.cs Player.cs Program.cs Recorder.cs
+  AppData.cs AssemblyInfo.cs HotkeyDialog.cs Hotkeys.cs Input.cs MainForm.cs NameDialog.cs Native.cs Player.cs Program.cs Recorder.cs
 
 if errorlevel 1 (
     echo.

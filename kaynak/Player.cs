@@ -16,15 +16,28 @@ namespace KolayTik
         UserKey = 5
     }
 
+    /// <summary>Oynatma secenekleri (Ayarlar'dan).</summary>
+    internal sealed class PlayOptions
+    {
+        public double Speed = 1.0;
+        public bool ReturnCursor = true;
+        /// <summary>Ilk olaydan once beklenecek sure (hedef pencerenin aktiflesmesi icin).</summary>
+        public int StartDelayMs;
+        /// <summary>Kullanici fareyi oynatir, tiklar ya da tekerlegi cevirirse dursun.</summary>
+        public bool StopOnMouse = true;
+        /// <summary>Durdurmak icin gereken toplam fare hareketi (piksel).</summary>
+        public int MouseStopDistance = 24;
+        /// <summary>Kullanici klavyede bir tusa basarsa dursun.</summary>
+        public bool StopOnKey = true;
+    }
+
     /// <summary>
     /// Kayitli hareketi ayri bir is parcaciginda oynatir.
-    /// ESC tusu ya da kullanicinin fareyi oynatmasi/tiklamasi oynatmayi aninda durdurur.
-    /// Harekette klavye varsa kullanicinin tusa basmasi da durdurur (yazilar karismasin diye).
+    /// ESC tusu her zaman durdurur. Ayarlara gore kullanicinin fareyi belirli bir mesafeden fazla
+    /// oynatmasi / tiklamasi ve klavyede bir tusa basmasi da oynatmayi aninda durdurur.
     /// </summary>
     internal sealed class Player : IDisposable
     {
-        private const int UserMoveLimit = 24; // piksel
-
         private readonly Control ui;
         private readonly LowLevelHook mouseHook;
         private readonly LowLevelHook keyHook;
@@ -37,8 +50,11 @@ namespace KolayTik
         // Asagidakiler yalnizca arayuz is parcaciginda (kanca icinde) kullanilir.
         private Native.POINT prevPt;
         private int userMove;
+        private int userMoveLimit = 24;
         private int swallowedButtons;
         private readonly bool[] swallowedKeys = new bool[256];
+        /// <summary>Oynatma baslarken basili olan tuslar: birakilana kadar tekrarlari durdurmaz.</summary>
+        private readonly bool[] heldAtStart = new bool[256];
         private int playStartTick;
         private int graceMs;
 
@@ -69,30 +85,37 @@ namespace KolayTik
             get { return running; }
         }
 
-        /// <param name="startDelayMs">Ilk olaydan once beklenecek sure (hedef pencerenin aktiflesmesi icin).</param>
-        public bool Play(Macro macro, double speed, bool returnCursor, int startDelayMs)
+        public bool Play(Macro macro, PlayOptions options)
         {
-            if (running || macro == null || macro.Events.Count == 0) return false;
-            if (speed <= 0) speed = 1.0;
+            if (running || macro == null || macro.Events.Count == 0 || options == null) return false;
+            double speed = options.Speed > 0 ? options.Speed : 1.0;
+            bool returnCursor = options.ReturnCursor;
 
             releaseTimer.Stop();
             abort = false;
             stopReason = (int)StopReason.None;
             userMove = 0;
+            userMoveLimit = Math.Max(1, options.MouseStopDistance);
             swallowedButtons = 0;
             Array.Clear(swallowedKeys, 0, swallowedKeys.Length);
+            for (int vk = 0; vk < heldAtStart.Length; vk++)
+            {
+                // Fare dugmeleri (1-6) haric; ör. kisayolun ya da Shift'in hala basili olmasi.
+                heldAtStart[vk] = vk >= 0x08 && Input.KeyIsDown(vk);
+            }
             playStartTick = Environment.TickCount;
             graceMs = SystemInformation.DoubleClickTime + 150;
             Native.GetCursorPos(out prevPt);
 
-            // Kurulamazlarsa yalnizca ESC ile durdurulabilir.
-            mouseHook.Install();
-            if (macro.HasKeys) keyHook.Install();
+            // Kurulamazlarsa (ya da ayarlardan kapaliysa) yalnizca ESC ile durdurulabilir.
+            if (options.StopOnMouse) mouseHook.Install();
+            else mouseHook.Uninstall();
+            if (options.StopOnKey) keyHook.Install();
             else keyHook.Uninstall();
 
             MacroEvent[] evs = macro.Events.ToArray();
             running = true;
-            long delay = Math.Max(0, startDelayMs);
+            long delay = Math.Max(0, options.StartDelayMs);
             Thread t = new Thread(delegate() { Run(evs, speed, returnCursor, delay); });
             t.IsBackground = true;
             t.Priority = ThreadPriority.AboveNormal;
@@ -278,7 +301,7 @@ namespace KolayTik
                 case Native.WM_MOUSEMOVE:
                     userMove += Math.Abs(h.pt.X - prevPt.X) + Math.Abs(h.pt.Y - prevPt.Y);
                     prevPt = h.pt;
-                    if (userMove > UserMoveLimit) Stop(StopReason.UserMouse);
+                    if (userMove > userMoveLimit) Stop(StopReason.UserMouse);
                     return false;
 
                 case Native.WM_LBUTTONDOWN:
@@ -299,7 +322,10 @@ namespace KolayTik
             return false;
         }
 
-        /// <summary>Yalnizca klavye iceren hareketlerde kurulur: kullanici tusa basarsa durdur, tusu iletme.</summary>
+        /// <summary>
+        /// "Tusa basinca dursun" aciksa kurulur: kullanici tusa basarsa durdur, tusu iletme
+        /// (yazilar hareketle karismasin diye). Tuslar kaydedilmez.
+        /// </summary>
         private bool OnKey(int msg, IntPtr lParam)
         {
             Native.KBDLLHOOKSTRUCT k = (Native.KBDLLHOOKSTRUCT)Marshal.PtrToStructure(lParam, typeof(Native.KBDLLHOOKSTRUCT));
@@ -309,6 +335,7 @@ namespace KolayTik
             bool up = (k.flags & Native.LLKHF_UP) != 0;
             if (up)
             {
+                heldAtStart[vk] = false;
                 if (!swallowedKeys[vk]) return false;
                 swallowedKeys[vk] = false;
                 AfterSwallowedRelease();
@@ -316,6 +343,8 @@ namespace KolayTik
             }
 
             if (!running) return false;
+            // Oynatma baslarken zaten basili olan tusun otomatik tekrari durdurmasin.
+            if (heldAtStart[vk] && vk != Native.VK_ESCAPE) return false;
             swallowedKeys[vk] = true;
             Stop(vk == Native.VK_ESCAPE ? StopReason.Escape : StopReason.UserKey);
             return true;
